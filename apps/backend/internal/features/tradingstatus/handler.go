@@ -17,5 +17,6 @@ func request(r *http.Request) (*pb.GetTradingStatusRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.GetTradingStatusRequest{InstrumentId: uid}, nil
 }

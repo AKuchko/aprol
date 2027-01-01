@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"time"
 
 	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
 )
@@ -31,10 +32,12 @@ func Catalog[R any, T instrument](
 	call RPC[pb.InstrumentsRequest, R],
 	items func(*R) []T,
 ) {
+	call = cachedCatalog(call, 15*time.Minute, time.Now)
 	Handle(mux, "GET /api/v1/"+path, call, func(*http.Request) (*pb.InstrumentsRequest, error) {
 		return &pb.InstrumentsRequest{InstrumentStatus: pb.InstrumentStatus_INSTRUMENT_STATUS_BASE.Enum()}, nil
 	}, func(res *R) any {
 		rows := make([]summary, 0)
+
 		for _, s := range items(res) {
 			if s.GetRealExchange() == pb.RealExchange_REAL_EXCHANGE_MOEX {
 				rows = append(
@@ -43,6 +46,7 @@ func Catalog[R any, T instrument](
 				)
 			}
 		}
+
 		return rows
 	})
 }

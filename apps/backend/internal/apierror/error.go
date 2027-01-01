@@ -19,6 +19,7 @@ type Error struct {
 func (e Error) Write(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(e.Status)
+
 	if err := json.NewEncoder(w).Encode(map[string]Error{"error": e}); err != nil {
 		log.Print("failed to write error response")
 	}
@@ -46,6 +47,7 @@ func Broker(err error) Error {
 		if strings.Contains(s.Message(), "x509:") {
 			return Error{503, "BROKER_TLS_ERROR", "Не удалось проверить TLS-сертификат брокера."}
 		}
+
 		return Error{503, "BROKER_UNAVAILABLE", "Нет соединения с брокером."}
 	default:
 		return Error{502, "BROKER_REQUEST_FAILED", "Не удалось выполнить запрос к брокеру."}

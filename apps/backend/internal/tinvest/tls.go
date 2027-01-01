@@ -19,8 +19,10 @@ func Credentials() (credentials.TransportCredentials, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if !roots.AppendCertsFromPEM(rootPEM) {
 		return nil, errors.New("invalid T-Invest CA certificate")
 	}
+
 	return credentials.NewTLS(&tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}), nil
 }

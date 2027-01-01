@@ -21,9 +21,11 @@ func request(r *http.Request) (*pb.OpenSandboxAccountRequest, error) {
 			return nil, err
 		}
 	}
+
 	req := &pb.OpenSandboxAccountRequest{}
 	if body.Name != "" {
 		req.Name = &body.Name
 	}
+
 	return req, nil
 }

@@ -5,7 +5,10 @@ linters:
   enable:
     - gocyclo
     - lll
+    - wsl_v5
   settings:
+    wsl_v5:
+      branch-max-lines: 2
     gocyclo:
       min-complexity: 15
     lll:

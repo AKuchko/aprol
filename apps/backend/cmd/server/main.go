@@ -13,6 +13,7 @@ import (
 	"github.com/joho/godotenv"
 	"google.golang.org/grpc"
 
+	"aprol/backend/internal/database"
 	"aprol/backend/internal/tinvest"
 )
 
@@ -35,8 +36,20 @@ func run() error {
 		return errors.New("cannot load .env")
 	}
 
+	pool, err := database.Open(context.Background())
+	if err != nil {
+		return err
+	}
+
+	if pool != nil {
+		defer pool.Close()
+
+		log.Print("PostgreSQL connected")
+	}
+
 	env := os.Getenv("T_INVEST_ENV")
 	endpoint := "sandbox-invest-public-api.tbank.ru:443"
+
 	switch env {
 	case "", "sandbox":
 	case "production":
@@ -52,6 +65,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
+
 		conn, err := grpc.NewClient(
 			endpoint,
 			grpc.WithTransportCredentials(creds),
@@ -66,6 +80,7 @@ func run() error {
 				log.Print("failed to close broker connection")
 			}
 		}()
+
 		client = conn
 	}
 

@@ -17,5 +17,6 @@ func request(r *http.Request) (*pb.PositionsRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.PositionsRequest{AccountId: id}, nil
 }

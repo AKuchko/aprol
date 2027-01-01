@@ -17,9 +17,11 @@ func request(r *http.Request) (*pb.GetLastTradesRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	from, to, err := httpapi.Range(r)
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.GetLastTradesRequest{InstrumentId: uid, From: from, To: to}, nil
 }

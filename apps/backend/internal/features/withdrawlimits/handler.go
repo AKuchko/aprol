@@ -23,5 +23,6 @@ func request(r *http.Request) (*pb.WithdrawLimitsRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.WithdrawLimitsRequest{AccountId: id}, nil
 }

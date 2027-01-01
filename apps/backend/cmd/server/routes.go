@@ -41,32 +41,38 @@ type calls struct {
 	listcurrencies    httpapi.RPC[pb.InstrumentsRequest, pb.CurrenciesResponse]
 	getinstrument     httpapi.RPC[pb.InstrumentRequest, pb.InstrumentResponse]
 	searchinstruments httpapi.RPC[pb.FindInstrumentRequest, pb.FindInstrumentResponse]
-	candles           httpapi.RPC[pb.GetCandlesRequest, pb.GetCandlesResponse]
-	prices            httpapi.RPC[pb.GetLastPricesRequest, pb.GetLastPricesResponse]
-	orderbook         httpapi.RPC[pb.GetOrderBookRequest, pb.GetOrderBookResponse]
-	trades            httpapi.RPC[pb.GetLastTradesRequest, pb.GetLastTradesResponse]
-	tradingstatus     httpapi.RPC[pb.GetTradingStatusRequest, pb.GetTradingStatusResponse]
-	schedule          httpapi.RPC[pb.TradingSchedulesRequest, pb.TradingSchedulesResponse]
-	accounts          httpapi.RPC[pb.GetAccountsRequest, pb.GetAccountsResponse]
-	portfolio         httpapi.RPC[pb.PortfolioRequest, pb.PortfolioResponse]
-	positions         httpapi.RPC[pb.PositionsRequest, pb.PositionsResponse]
-	withdrawlimits    httpapi.RPC[pb.WithdrawLimitsRequest, pb.WithdrawLimitsResponse]
-	operations        httpapi.RPC[pb.GetOperationsByCursorRequest, pb.GetOperationsByCursorResponse]
-	openaccount       httpapi.RPC[pb.OpenSandboxAccountRequest, pb.OpenSandboxAccountResponse]
-	deposit           httpapi.RPC[pb.SandboxPayInRequest, pb.SandboxPayInResponse]
-	closeaccount      httpapi.RPC[pb.CloseSandboxAccountRequest, pb.CloseSandboxAccountResponse]
+
+	candles       httpapi.RPC[pb.GetCandlesRequest, pb.GetCandlesResponse]
+	prices        httpapi.RPC[pb.GetLastPricesRequest, pb.GetLastPricesResponse]
+	orderbook     httpapi.RPC[pb.GetOrderBookRequest, pb.GetOrderBookResponse]
+	trades        httpapi.RPC[pb.GetLastTradesRequest, pb.GetLastTradesResponse]
+	tradingstatus httpapi.RPC[pb.GetTradingStatusRequest, pb.GetTradingStatusResponse]
+	schedule      httpapi.RPC[pb.TradingSchedulesRequest, pb.TradingSchedulesResponse]
+
+	accounts       httpapi.RPC[pb.GetAccountsRequest, pb.GetAccountsResponse]
+	portfolio      httpapi.RPC[pb.PortfolioRequest, pb.PortfolioResponse]
+	positions      httpapi.RPC[pb.PositionsRequest, pb.PositionsResponse]
+	withdrawlimits httpapi.RPC[pb.WithdrawLimitsRequest, pb.WithdrawLimitsResponse]
+	operations     httpapi.RPC[pb.GetOperationsByCursorRequest, pb.GetOperationsByCursorResponse]
+
+	openaccount  httpapi.RPC[pb.OpenSandboxAccountRequest, pb.OpenSandboxAccountResponse]
+	deposit      httpapi.RPC[pb.SandboxPayInRequest, pb.SandboxPayInResponse]
+	closeaccount httpapi.RPC[pb.CloseSandboxAccountRequest, pb.CloseSandboxAccountResponse]
 }
 
 func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	if conn == nil {
 		return calls{}
 	}
+
 	i := pb.NewInstrumentsServiceClient(conn)
 	m := pb.NewMarketDataServiceClient(conn)
 	u := pb.NewUsersServiceClient(conn)
 	o := pb.NewOperationsServiceClient(conn)
 	s := pb.NewSandboxServiceClient(conn)
+
 	var c calls
+
 	c.listshares = i.Shares
 	c.listbonds = i.Bonds
 	c.listetfs = i.Etfs
@@ -74,16 +80,19 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	c.listcurrencies = i.Currencies
 	c.getinstrument = i.GetInstrumentBy
 	c.searchinstruments = i.FindInstrument
+
 	c.candles = m.GetCandles
 	c.prices = m.GetLastPrices
 	c.orderbook = m.GetOrderBook
 	c.trades = m.GetLastTrades
 	c.tradingstatus = m.GetTradingStatus
 	c.schedule = i.TradingSchedules
+
 	if sandbox {
 		c.openaccount = s.OpenSandboxAccount
 		c.deposit = s.SandboxPayIn
 		c.closeaccount = s.CloseSandboxAccount
+
 		c.accounts = s.GetSandboxAccounts
 		c.portfolio = s.GetSandboxPortfolio
 		c.positions = s.GetSandboxPositions
@@ -96,14 +105,17 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 		c.withdrawlimits = o.GetWithdrawLimits
 		c.operations = o.GetOperationsByCursor
 	}
+
 	return c
 }
 
 func routes(conn grpc.ClientConnInterface, sandbox bool) http.Handler {
 	c := brokerCalls(conn, sandbox)
 	mux := http.NewServeMux()
+
 	health.Register(mux)
 	swagger.Register(mux)
+
 	listshares.Register(mux, c.listshares)
 	listbonds.Register(mux, c.listbonds)
 	listetfs.Register(mux, c.listetfs)
@@ -111,17 +123,20 @@ func routes(conn grpc.ClientConnInterface, sandbox bool) http.Handler {
 	listcurrencies.Register(mux, c.listcurrencies)
 	getinstrument.Register(mux, c.getinstrument)
 	searchinstruments.Register(mux, c.searchinstruments)
+
 	candles.Register(mux, c.candles)
 	prices.Register(mux, c.prices)
 	orderbook.Register(mux, c.orderbook)
 	trades.Register(mux, c.trades)
 	tradingstatus.Register(mux, c.tradingstatus)
 	schedule.Register(mux, c.schedule)
+
 	accounts.Register(mux, c.accounts)
 	portfolio.Register(mux, c.portfolio)
 	positions.Register(mux, c.positions)
 	withdrawlimits.Register(mux, c.withdrawlimits)
 	operations.Register(mux, c.operations)
+
 	if sandbox {
 		openaccount.Register(mux, c.openaccount)
 		deposit.Register(mux, c.deposit)
@@ -131,5 +146,6 @@ func routes(conn grpc.ClientConnInterface, sandbox bool) http.Handler {
 			apierror.Error{Status: 403, Code: "SANDBOX_ONLY", Message: "Доступно только в песочнице."}.Write(w)
 		})
 	}
+
 	return http.NewCrossOriginProtection().Handler(mux)
 }

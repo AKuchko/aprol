@@ -19,10 +19,12 @@ func request(r *http.Request) (*pb.GetLastPricesRequest, error) {
 	if len(ids) == 0 || len(ids) > 100 {
 		return nil, errors.New("передайте от 1 до 100 параметров uid")
 	}
+
 	for _, id := range ids {
 		if strings.TrimSpace(id) == "" || len(id) > 64 {
 			return nil, errors.New("некорректный uid")
 		}
 	}
+
 	return &pb.GetLastPricesRequest{InstrumentId: ids}, nil
 }
