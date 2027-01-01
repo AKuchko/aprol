@@ -7,6 +7,7 @@ import (
 	"google.golang.org/grpc"
 
 	"aprol/backend/internal/apierror"
+	"aprol/backend/internal/auth"
 	"aprol/backend/internal/features/accounts"
 	"aprol/backend/internal/features/candles"
 	"aprol/backend/internal/features/closeaccount"
@@ -18,6 +19,9 @@ import (
 	"aprol/backend/internal/features/listetfs"
 	"aprol/backend/internal/features/listfutures"
 	"aprol/backend/internal/features/listshares"
+	"aprol/backend/internal/features/login"
+	"aprol/backend/internal/features/logout"
+	"aprol/backend/internal/features/me"
 	"aprol/backend/internal/features/openaccount"
 	"aprol/backend/internal/features/operations"
 	"aprol/backend/internal/features/orderbook"
@@ -109,12 +113,23 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	return c
 }
 
-func routes(conn grpc.ClientConnInterface, sandbox bool) http.Handler {
+func routes(conn grpc.ClientConnInterface, sandbox bool, store auth.Store) http.Handler {
+	public := http.NewServeMux()
+	health.Register(public)
+	swagger.Register(public)
+	login.Register(public, store)
+
+	protected := brokerRoutes(conn, sandbox)
+	me.Register(protected)
+	logout.Register(protected, store)
+	public.Handle("/", store.Require(protected))
+
+	return http.NewCrossOriginProtection().Handler(public)
+}
+
+func brokerRoutes(conn grpc.ClientConnInterface, sandbox bool) *http.ServeMux {
 	c := brokerCalls(conn, sandbox)
 	mux := http.NewServeMux()
-
-	health.Register(mux)
-	swagger.Register(mux)
 
 	listshares.Register(mux, c.listshares)
 	listbonds.Register(mux, c.listbonds)
@@ -147,5 +162,5 @@ func routes(conn grpc.ClientConnInterface, sandbox bool) http.Handler {
 		})
 	}
 
-	return http.NewCrossOriginProtection().Handler(mux)
+	return mux
 }
