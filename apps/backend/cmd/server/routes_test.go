@@ -21,6 +21,7 @@ type fakeBroker struct {
 func (b *fakeBroker) Invoke(_ context.Context, method string, req, _ any, _ ...grpc.CallOption) error {
 	b.method = method
 	b.request = req
+
 	return nil
 }
 
@@ -54,16 +55,20 @@ func TestSandboxRoutes(t *testing.T) {
 	} {
 		t.Run(tc.rpc, func(t *testing.T) {
 			b := new(fakeBroker)
+
 			body := ""
 			if tc.rpc == "SandboxPayIn" {
 				body = `{"amount":"123.04"}`
 			}
+
 			r := httptest.NewRequest(tc.method, "/api/v1/"+tc.path, strings.NewReader(body))
 			w := httptest.NewRecorder()
 			routes(b, true).ServeHTTP(w, r)
+
 			if w.Code != 200 || !strings.HasSuffix(b.method, "/"+tc.rpc) || !json.Valid(w.Body.Bytes()) {
 				t.Fatalf("%s %d %s", b.method, w.Code, w.Body)
 			}
+
 			switch req := b.request.(type) {
 			case *pb.SandboxPayInRequest:
 				if req.AccountId != "acc-1" || req.Amount.Units != 123 || req.Amount.Nano != 40000000 ||
@@ -95,6 +100,7 @@ func TestInvalidRequests(t *testing.T) {
 		b := new(fakeBroker)
 		w := httptest.NewRecorder()
 		routes(b, true).ServeHTTP(w, httptest.NewRequest(tc.method, "/api/v1/"+tc.path, strings.NewReader(tc.body)))
+
 		if w.Code != 400 || b.method != "" || !json.Valid(w.Body.Bytes()) {
 			t.Errorf("%s %d %s", tc.path, w.Code, w.Body)
 		}
@@ -104,19 +110,25 @@ func TestInvalidRequests(t *testing.T) {
 func TestProduction(t *testing.T) {
 	b := new(fakeBroker)
 	h := routes(b, false)
+
 	for _, path := range []string{"accounts", "accounts/1/deposit", "accounts/1"} {
 		w := httptest.NewRecorder()
+
 		method := http.MethodPost
 		if path == "accounts/1" {
 			method = http.MethodDelete
 		}
+
 		h.ServeHTTP(w, httptest.NewRequest(method, "/api/v1/sandbox/"+path, nil))
+
 		if w.Code != 403 || b.method != "" {
 			t.Fatalf("sandbox route enabled: %s", path)
 		}
 	}
+
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/accounts", nil))
+
 	if !strings.HasSuffix(b.method, "/GetAccounts") {
 		t.Fatal(b.method)
 	}
@@ -124,6 +136,7 @@ func TestProduction(t *testing.T) {
 
 func TestSwaggerWithoutToken(t *testing.T) {
 	h := routes(nil, true)
+
 	for _, tc := range []struct{ path, mime string }{
 		{"/swagger/", "text/html"},
 		{"/swagger/openapi.json", "application/json"},
@@ -133,9 +146,11 @@ func TestSwaggerWithoutToken(t *testing.T) {
 	} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
+
 		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), tc.mime) || w.Body.Len() == 0 {
 			t.Fatalf("%s: %d %v", tc.path, w.Code, w.Header())
 		}
+
 		if tc.mime == "application/json" {
 			var spec struct{ Paths map[string]json.RawMessage }
 			if err := json.Unmarshal(w.Body.Bytes(), &spec); err != nil || spec.Paths["/api/v1/shares"] == nil {

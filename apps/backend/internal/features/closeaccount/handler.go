@@ -23,5 +23,6 @@ func request(r *http.Request) (*pb.CloseSandboxAccountRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.CloseSandboxAccountRequest{AccountId: id}, nil
 }

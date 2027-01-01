@@ -19,5 +19,6 @@ func request(r *http.Request) (*pb.FindInstrumentRequest, error) {
 	if q == "" || len(q) > 256 {
 		return nil, errors.New("укажите поисковый запрос query")
 	}
+
 	return &pb.FindInstrumentRequest{Query: q}, nil
 }

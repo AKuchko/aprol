@@ -23,17 +23,21 @@ func request(r *http.Request) (*pb.GetOperationsByCursorRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	from, to, err := httpapi.Range(r)
 	if err != nil {
 		return nil, err
 	}
+
 	limit, err := httpapi.Number(r, "limit", 50, 100)
 	if err != nil {
 		return nil, err
 	}
+
 	req := &pb.GetOperationsByCursorRequest{AccountId: id, From: from, To: to, Limit: &limit}
 	if cursor := r.URL.Query().Get("cursor"); cursor != "" {
 		req.Cursor = &cursor
 	}
+
 	return req, nil
 }

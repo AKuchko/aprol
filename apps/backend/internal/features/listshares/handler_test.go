@@ -30,6 +30,7 @@ func (s stub) Shares(
 	if _, ok := ctx.Deadline(); !ok || req.GetInstrumentStatus() != pb.InstrumentStatus_INSTRUMENT_STATUS_BASE {
 		return nil, status.Error(codes.InvalidArgument, "invalid request")
 	}
+
 	return &pb.SharesResponse{Instruments: s.rows}, s.err
 }
 
@@ -58,23 +59,29 @@ func TestListShares(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			mux := http.NewServeMux()
 			Register(mux, tc.client)
+
 			w := httptest.NewRecorder()
 			mux.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/shares", nil))
+
 			if w.Header().Get("Content-Type") != "application/json" || w.Code != tc.code {
 				t.Fatalf("unexpected response: %v", w)
 			}
+
 			if tc.code >= 400 {
 				var result struct{ Error apierror.Error }
 				if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 					t.Fatal(err)
 				}
+
 				e := result.Error
 				if e.Status != tc.code || e.Code != tc.body || e.Message == "" ||
 					strings.Contains(w.Body.String(), "private") {
 					t.Fatalf("unexpected error: %s", w.Body)
 				}
+
 				return
 			}
+
 			if strings.TrimSpace(w.Body.String()) != tc.body {
 				t.Fatalf("got %d %s", w.Code, w.Body.String())
 			}

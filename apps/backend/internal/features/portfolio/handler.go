@@ -17,5 +17,6 @@ func request(r *http.Request) (*pb.PortfolioRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.PortfolioRequest{AccountId: id}, nil
 }

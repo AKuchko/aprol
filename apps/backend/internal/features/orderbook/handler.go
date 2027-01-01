@@ -17,9 +17,11 @@ func request(r *http.Request) (*pb.GetOrderBookRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	depth, err := httpapi.Number(r, "depth", 10, 50)
 	if err != nil {
 		return nil, err
 	}
+
 	return &pb.GetOrderBookRequest{InstrumentId: uid, Depth: depth}, nil
 }

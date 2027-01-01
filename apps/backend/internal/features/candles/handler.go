@@ -18,6 +18,7 @@ func request(r *http.Request) (*pb.GetCandlesRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	from, to, err := httpapi.Range(r)
 	if err != nil {
 		return nil, err
@@ -30,9 +31,11 @@ func request(r *http.Request) (*pb.GetCandlesRequest, error) {
 		"1h":  pb.CandleInterval_CANDLE_INTERVAL_HOUR,
 		"1d":  pb.CandleInterval_CANDLE_INTERVAL_DAY,
 	}
+
 	interval, ok := intervals[r.URL.Query().Get("interval")]
 	if !ok {
 		return nil, errors.New("допустимые interval: 1m, 5m, 15m, 1h, 1d")
 	}
+
 	return &pb.GetCandlesRequest{InstrumentId: uid, From: from, To: to, Interval: interval}, nil
 }

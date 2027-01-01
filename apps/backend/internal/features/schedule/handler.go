@@ -17,9 +17,11 @@ func request(r *http.Request) (*pb.TradingSchedulesRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	exchange := r.URL.Query().Get("exchange")
 	if exchange == "" {
 		exchange = "MOEX"
 	}
+
 	return &pb.TradingSchedulesRequest{From: from, To: to, Exchange: &exchange}, nil
 }
