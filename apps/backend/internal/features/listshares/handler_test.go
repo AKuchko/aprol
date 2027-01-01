@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"aprol/backend/internal/apierror"
+	"aprol/backend/internal/httpapi"
 )
 
 type stub struct {
@@ -35,7 +36,7 @@ func (s stub) Shares(
 func TestListShares(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		client Client
+		client httpapi.RPC[pb.InstrumentsRequest, pb.SharesResponse]
 		code   int
 		body   string
 	}{
@@ -44,15 +45,15 @@ func TestListShares(t *testing.T) {
 			stub{rows: []*pb.Share{
 				{Ticker: "OTHER"},
 				{RealExchange: pb.RealExchange_REAL_EXCHANGE_MOEX, Ticker: "SBER", Lot: 10},
-			}},
+			}}.Shares,
 			200,
 			`[{"uid":"","ticker":"SBER","classCode":"","name":"","currency":"","lot":10}]`,
 		},
-		{"tls", stub{err: status.Error(codes.Unavailable, "x509: private")}, 503, "BROKER_TLS_ERROR"},
-		{"empty", stub{}, 200, "[]"},
+		{"tls", stub{err: status.Error(codes.Unavailable, "x509: private")}.Shares, 503, "BROKER_TLS_ERROR"},
+		{"empty", stub{}.Shares, 200, "[]"},
 		{"missing token", nil, 503, "BROKER_NOT_CONFIGURED"},
-		{"timeout", stub{err: status.Error(codes.DeadlineExceeded, "private")}, 504, "BROKER_TIMEOUT"},
-		{"auth", stub{err: status.Error(codes.Unauthenticated, "private")}, 502, "BROKER_UNAUTHENTICATED"},
+		{"timeout", stub{err: status.Error(codes.DeadlineExceeded, "private")}.Shares, 504, "BROKER_TIMEOUT"},
+		{"auth", stub{err: status.Error(codes.Unauthenticated, "private")}.Shares, 502, "BROKER_UNAUTHENTICATED"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mux := http.NewServeMux()

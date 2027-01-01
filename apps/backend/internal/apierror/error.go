@@ -27,6 +27,12 @@ func (e Error) Write(w http.ResponseWriter) {
 func Broker(err error) Error {
 	s := status.Convert(err)
 	switch s.Code() {
+	case codes.InvalidArgument, codes.OutOfRange:
+		return Error{400, "BROKER_INVALID_ARGUMENT", "Брокер отклонил параметры запроса."}
+	case codes.NotFound:
+		return Error{404, "BROKER_NOT_FOUND", "Объект не найден у брокера."}
+	case codes.FailedPrecondition, codes.AlreadyExists:
+		return Error{409, "BROKER_CONFLICT", "Операция недоступна в текущем состоянии."}
 	case codes.Unauthenticated:
 		return Error{502, "BROKER_UNAUTHENTICATED", "Брокер отклонил токен. Проверьте токен и выбранное окружение."}
 	case codes.PermissionDenied:
