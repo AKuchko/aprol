@@ -1,0 +1,2380 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "APROL API",
+    "version": "1.0.0",
+    "description": "Каталоги отфильтрованы по MOEX. Поиск и данные по UID относятся ко всем доступным инструментам. Для операций передавайте nextCursor как cursor, пока hasNext равен true. Значения int64 передаются строками."
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Система"
+        ]
+      }
+    },
+    "/api/v1/shares": {
+      "get": {
+        "operationId": "listshares",
+        "summary": "Акции",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentSummary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/bonds": {
+      "get": {
+        "operationId": "listbonds",
+        "summary": "Облигации",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentSummary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/etfs": {
+      "get": {
+        "operationId": "listetfs",
+        "summary": "Фонды",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentSummary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/futures": {
+      "get": {
+        "operationId": "listfutures",
+        "summary": "Фьючерсы",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentSummary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/currencies": {
+      "get": {
+        "operationId": "listcurrencies",
+        "summary": "Валюты",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentSummary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/instruments/{uid}": {
+      "get": {
+        "operationId": "getinstrument",
+        "summary": "Карточка инструмента",
+        "parameters": [
+          {
+            "name": "uid",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/instruments/search": {
+      "get": {
+        "operationId": "searchinstruments",
+        "summary": "Поиск по названию или тикеру",
+        "parameters": [
+          {
+            "name": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindInstrumentResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Инструменты"
+        ]
+      }
+    },
+    "/api/v1/market/candles": {
+      "get": {
+        "operationId": "candles",
+        "summary": "Исторические свечи",
+        "parameters": [
+          {
+            "name": "uid",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "interval",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "enum": [
+                "1m",
+                "5m",
+                "15m",
+                "1h",
+                "1d"
+              ]
+            },
+            "required": true,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCandlesResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Рыночные данные"
+        ]
+      }
+    },
+    "/api/v1/market/prices": {
+      "get": {
+        "operationId": "prices",
+        "summary": "Последние цены",
+        "parameters": [
+          {
+            "name": "uid",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "required": true,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetLastPricesResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Рыночные данные"
+        ]
+      }
+    },
+    "/api/v1/market/orderbook": {
+      "get": {
+        "operationId": "orderbook",
+        "summary": "Биржевой стакан",
+        "parameters": [
+          {
+            "name": "uid",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "depth",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            },
+            "required": false,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOrderBookResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Рыночные данные"
+        ]
+      }
+    },
+    "/api/v1/market/trades": {
+      "get": {
+        "operationId": "trades",
+        "summary": "Последние сделки",
+        "parameters": [
+          {
+            "name": "uid",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetLastTradesResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Рыночные данные"
+        ]
+      }
+    },
+    "/api/v1/market/status": {
+      "get": {
+        "operationId": "tradingstatus",
+        "summary": "Торговый статус",
+        "parameters": [
+          {
+            "name": "uid",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTradingStatusResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Рыночные данные"
+        ]
+      }
+    },
+    "/api/v1/market/schedule": {
+      "get": {
+        "operationId": "schedule",
+        "summary": "Расписание торгов",
+        "parameters": [
+          {
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "exchange",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "default": "MOEX"
+            },
+            "required": false,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingSchedulesResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Рыночные данные"
+        ]
+      }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "operationId": "accounts",
+        "summary": "Счета",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAccountsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/portfolio": {
+      "get": {
+        "operationId": "portfolio",
+        "summary": "Портфель",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/positions": {
+      "get": {
+        "operationId": "positions",
+        "summary": "Позиции",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/withdraw-limits": {
+      "get": {
+        "operationId": "withdrawlimits",
+        "summary": "Доступные средства",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawLimitsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/operations": {
+      "get": {
+        "operationId": "operations",
+        "summary": "История операций",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          },
+          {
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "format": "date-time"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false,
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOperationsByCursorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/sandbox/accounts": {
+      "post": {
+        "operationId": "openaccount",
+        "summary": "Открыть виртуальный счёт",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenSandboxAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "tags": [
+          "Песочница"
+        ]
+      }
+    },
+    "/api/v1/sandbox/accounts/{id}/deposit": {
+      "post": {
+        "operationId": "deposit",
+        "summary": "Пополнить виртуальный счёт в рублях",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxPayInResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "example": "1000.50",
+                    "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$",
+                    "description": "Сумма строго больше нуля"
+                  }
+                },
+                "required": [
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "tags": [
+          "Песочница"
+        ]
+      }
+    },
+    "/api/v1/sandbox/accounts/{id}": {
+      "delete": {
+        "operationId": "closeaccount",
+        "summary": "Закрыть виртуальный счёт",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseSandboxAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Песочница"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Account": {
+        "properties": {
+          "accessLevel": {
+            "enum": [
+              "ACCOUNT_ACCESS_LEVEL_UNSPECIFIED",
+              "ACCOUNT_ACCESS_LEVEL_FULL_ACCESS",
+              "ACCOUNT_ACCESS_LEVEL_READ_ONLY",
+              "ACCOUNT_ACCESS_LEVEL_NO_ACCESS"
+            ],
+            "type": "string"
+          },
+          "closedDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "openedDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACCOUNT_STATUS_UNSPECIFIED",
+              "ACCOUNT_STATUS_NEW",
+              "ACCOUNT_STATUS_OPEN",
+              "ACCOUNT_STATUS_CLOSED",
+              "ACCOUNT_STATUS_ALL"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "ACCOUNT_TYPE_UNSPECIFIED",
+              "ACCOUNT_TYPE_TINKOFF",
+              "ACCOUNT_TYPE_TINKOFF_IIS",
+              "ACCOUNT_TYPE_INVEST_BOX",
+              "ACCOUNT_TYPE_INVEST_FUND"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BrandData": {
+        "properties": {
+          "logoBaseColor": {
+            "type": "string"
+          },
+          "logoName": {
+            "type": "string"
+          },
+          "textColor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ChildOperationItem": {
+        "properties": {
+          "instrumentUid": {
+            "type": "string"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/MoneyValue"
+          }
+        },
+        "type": "object"
+      },
+      "CloseSandboxAccountResponse": {
+        "properties": {},
+        "type": "object"
+      },
+      "FindInstrumentResponse": {
+        "properties": {
+          "instruments": {
+            "items": {
+              "$ref": "#/components/schemas/InstrumentShort"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GetAccountsResponse": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GetCandlesResponse": {
+        "properties": {
+          "candles": {
+            "items": {
+              "$ref": "#/components/schemas/HistoricCandle"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GetLastPricesResponse": {
+        "properties": {
+          "lastPrices": {
+            "items": {
+              "$ref": "#/components/schemas/LastPrice"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GetLastTradesResponse": {
+        "properties": {
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/Trade"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GetOperationsByCursorResponse": {
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OperationItem"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GetOrderBookResponse": {
+        "properties": {
+          "asks": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "type": "array"
+          },
+          "bids": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "type": "array"
+          },
+          "closePrice": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "closePriceTs": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "lastPrice": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "lastPriceTs": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "limitDown": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "limitUp": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "orderbookTs": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GetTradingStatusResponse": {
+        "properties": {
+          "apiTradeAvailableFlag": {
+            "type": "boolean"
+          },
+          "bestpriceOrderAvailableFlag": {
+            "type": "boolean"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "limitOrderAvailableFlag": {
+            "type": "boolean"
+          },
+          "marketOrderAvailableFlag": {
+            "type": "boolean"
+          },
+          "onlyBestPrice": {
+            "type": "boolean"
+          },
+          "tradingStatus": {
+            "enum": [
+              "SECURITY_TRADING_STATUS_UNSPECIFIED",
+              "SECURITY_TRADING_STATUS_NOT_AVAILABLE_FOR_TRADING",
+              "SECURITY_TRADING_STATUS_OPENING_PERIOD",
+              "SECURITY_TRADING_STATUS_CLOSING_PERIOD",
+              "SECURITY_TRADING_STATUS_BREAK_IN_TRADING",
+              "SECURITY_TRADING_STATUS_NORMAL_TRADING",
+              "SECURITY_TRADING_STATUS_CLOSING_AUCTION",
+              "SECURITY_TRADING_STATUS_DARK_POOL_AUCTION",
+              "SECURITY_TRADING_STATUS_DISCRETE_AUCTION",
+              "SECURITY_TRADING_STATUS_OPENING_AUCTION_PERIOD",
+              "SECURITY_TRADING_STATUS_TRADING_AT_CLOSING_AUCTION_PRICE",
+              "SECURITY_TRADING_STATUS_SESSION_ASSIGNED",
+              "SECURITY_TRADING_STATUS_SESSION_CLOSE",
+              "SECURITY_TRADING_STATUS_SESSION_OPEN",
+              "SECURITY_TRADING_STATUS_DEALER_NORMAL_TRADING",
+              "SECURITY_TRADING_STATUS_DEALER_BREAK_IN_TRADING",
+              "SECURITY_TRADING_STATUS_DEALER_NOT_AVAILABLE_FOR_TRADING"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HistoricCandle": {
+        "properties": {
+          "candleSource": {
+            "enum": [
+              "CANDLE_SOURCE_UNSPECIFIED",
+              "CANDLE_SOURCE_EXCHANGE",
+              "CANDLE_SOURCE_DEALER_WEEKEND"
+            ],
+            "type": "string"
+          },
+          "close": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "high": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "isComplete": {
+            "type": "boolean"
+          },
+          "low": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "open": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "volume": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Instrument": {
+        "properties": {
+          "apiTradeAvailableFlag": {
+            "type": "boolean"
+          },
+          "assetUid": {
+            "type": "string"
+          },
+          "blockedTcaFlag": {
+            "type": "boolean"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/BrandData"
+          },
+          "buyAvailableFlag": {
+            "type": "boolean"
+          },
+          "classCode": {
+            "type": "string"
+          },
+          "countryOfRisk": {
+            "type": "string"
+          },
+          "countryOfRiskName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "dlong": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "dlongClient": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "dlongMin": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "dshort": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "dshortClient": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "dshortMin": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "first1dayCandleDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "first1minCandleDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "forIisFlag": {
+            "type": "boolean"
+          },
+          "forQualInvestorFlag": {
+            "type": "boolean"
+          },
+          "instrumentKind": {
+            "enum": [
+              "INSTRUMENT_TYPE_UNSPECIFIED",
+              "INSTRUMENT_TYPE_BOND",
+              "INSTRUMENT_TYPE_SHARE",
+              "INSTRUMENT_TYPE_CURRENCY",
+              "INSTRUMENT_TYPE_ETF",
+              "INSTRUMENT_TYPE_FUTURES",
+              "INSTRUMENT_TYPE_SP",
+              "INSTRUMENT_TYPE_OPTION",
+              "INSTRUMENT_TYPE_CLEARING_CERTIFICATE",
+              "INSTRUMENT_TYPE_INDEX",
+              "INSTRUMENT_TYPE_COMMODITY"
+            ],
+            "type": "string"
+          },
+          "instrumentType": {
+            "type": "string"
+          },
+          "isin": {
+            "type": "string"
+          },
+          "klong": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "kshort": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "lot": {
+            "type": "integer"
+          },
+          "minPriceIncrement": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "name": {
+            "type": "string"
+          },
+          "otcFlag": {
+            "type": "boolean"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "realExchange": {
+            "enum": [
+              "REAL_EXCHANGE_UNSPECIFIED",
+              "REAL_EXCHANGE_MOEX",
+              "REAL_EXCHANGE_RTS",
+              "REAL_EXCHANGE_OTC",
+              "REAL_EXCHANGE_DEALER"
+            ],
+            "type": "string"
+          },
+          "requiredTests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sellAvailableFlag": {
+            "type": "boolean"
+          },
+          "shortEnabledFlag": {
+            "type": "boolean"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "tradingStatus": {
+            "enum": [
+              "SECURITY_TRADING_STATUS_UNSPECIFIED",
+              "SECURITY_TRADING_STATUS_NOT_AVAILABLE_FOR_TRADING",
+              "SECURITY_TRADING_STATUS_OPENING_PERIOD",
+              "SECURITY_TRADING_STATUS_CLOSING_PERIOD",
+              "SECURITY_TRADING_STATUS_BREAK_IN_TRADING",
+              "SECURITY_TRADING_STATUS_NORMAL_TRADING",
+              "SECURITY_TRADING_STATUS_CLOSING_AUCTION",
+              "SECURITY_TRADING_STATUS_DARK_POOL_AUCTION",
+              "SECURITY_TRADING_STATUS_DISCRETE_AUCTION",
+              "SECURITY_TRADING_STATUS_OPENING_AUCTION_PERIOD",
+              "SECURITY_TRADING_STATUS_TRADING_AT_CLOSING_AUCTION_PRICE",
+              "SECURITY_TRADING_STATUS_SESSION_ASSIGNED",
+              "SECURITY_TRADING_STATUS_SESSION_CLOSE",
+              "SECURITY_TRADING_STATUS_SESSION_OPEN",
+              "SECURITY_TRADING_STATUS_DEALER_NORMAL_TRADING",
+              "SECURITY_TRADING_STATUS_DEALER_BREAK_IN_TRADING",
+              "SECURITY_TRADING_STATUS_DEALER_NOT_AVAILABLE_FOR_TRADING"
+            ],
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "weekendFlag": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "InstrumentResponse": {
+        "properties": {
+          "instrument": {
+            "$ref": "#/components/schemas/Instrument"
+          }
+        },
+        "type": "object"
+      },
+      "InstrumentShort": {
+        "properties": {
+          "apiTradeAvailableFlag": {
+            "type": "boolean"
+          },
+          "blockedTcaFlag": {
+            "type": "boolean"
+          },
+          "classCode": {
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "first1dayCandleDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "first1minCandleDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "forIisFlag": {
+            "type": "boolean"
+          },
+          "forQualInvestorFlag": {
+            "type": "boolean"
+          },
+          "instrumentKind": {
+            "enum": [
+              "INSTRUMENT_TYPE_UNSPECIFIED",
+              "INSTRUMENT_TYPE_BOND",
+              "INSTRUMENT_TYPE_SHARE",
+              "INSTRUMENT_TYPE_CURRENCY",
+              "INSTRUMENT_TYPE_ETF",
+              "INSTRUMENT_TYPE_FUTURES",
+              "INSTRUMENT_TYPE_SP",
+              "INSTRUMENT_TYPE_OPTION",
+              "INSTRUMENT_TYPE_CLEARING_CERTIFICATE",
+              "INSTRUMENT_TYPE_INDEX",
+              "INSTRUMENT_TYPE_COMMODITY"
+            ],
+            "type": "string"
+          },
+          "instrumentType": {
+            "type": "string"
+          },
+          "isin": {
+            "type": "string"
+          },
+          "lot": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "weekendFlag": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "LastPrice": {
+        "properties": {
+          "figi": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "lastPriceType": {
+            "enum": [
+              "LAST_PRICE_UNSPECIFIED",
+              "LAST_PRICE_EXCHANGE",
+              "LAST_PRICE_DEALER"
+            ],
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoneyValue": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "nano": {
+            "type": "integer"
+          },
+          "units": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "OpenSandboxAccountResponse": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "OperationItem": {
+        "properties": {
+          "accruedInt": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "assetUid": {
+            "type": "string"
+          },
+          "brokerAccountId": {
+            "type": "string"
+          },
+          "cancelDateTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "childOperations": {
+            "items": {
+              "$ref": "#/components/schemas/ChildOperationItem"
+            },
+            "type": "array"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "instrumentKind": {
+            "enum": [
+              "INSTRUMENT_TYPE_UNSPECIFIED",
+              "INSTRUMENT_TYPE_BOND",
+              "INSTRUMENT_TYPE_SHARE",
+              "INSTRUMENT_TYPE_CURRENCY",
+              "INSTRUMENT_TYPE_ETF",
+              "INSTRUMENT_TYPE_FUTURES",
+              "INSTRUMENT_TYPE_SP",
+              "INSTRUMENT_TYPE_OPTION",
+              "INSTRUMENT_TYPE_CLEARING_CERTIFICATE",
+              "INSTRUMENT_TYPE_INDEX",
+              "INSTRUMENT_TYPE_COMMODITY"
+            ],
+            "type": "string"
+          },
+          "instrumentType": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentOperationId": {
+            "type": "string"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "quantity": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "quantityDone": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "quantityRest": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "OPERATION_STATE_UNSPECIFIED",
+              "OPERATION_STATE_EXECUTED",
+              "OPERATION_STATE_CANCELED",
+              "OPERATION_STATE_PROGRESS"
+            ],
+            "type": "string"
+          },
+          "tradesInfo": {
+            "$ref": "#/components/schemas/OperationItemTrades"
+          },
+          "type": {
+            "enum": [
+              "OPERATION_TYPE_UNSPECIFIED",
+              "OPERATION_TYPE_INPUT",
+              "OPERATION_TYPE_BOND_TAX",
+              "OPERATION_TYPE_OUTPUT_SECURITIES",
+              "OPERATION_TYPE_OVERNIGHT",
+              "OPERATION_TYPE_TAX",
+              "OPERATION_TYPE_BOND_REPAYMENT_FULL",
+              "OPERATION_TYPE_SELL_CARD",
+              "OPERATION_TYPE_DIVIDEND_TAX",
+              "OPERATION_TYPE_OUTPUT",
+              "OPERATION_TYPE_BOND_REPAYMENT",
+              "OPERATION_TYPE_TAX_CORRECTION",
+              "OPERATION_TYPE_SERVICE_FEE",
+              "OPERATION_TYPE_BENEFIT_TAX",
+              "OPERATION_TYPE_MARGIN_FEE",
+              "OPERATION_TYPE_BUY",
+              "OPERATION_TYPE_BUY_CARD",
+              "OPERATION_TYPE_INPUT_SECURITIES",
+              "OPERATION_TYPE_SELL_MARGIN",
+              "OPERATION_TYPE_BROKER_FEE",
+              "OPERATION_TYPE_BUY_MARGIN",
+              "OPERATION_TYPE_DIVIDEND",
+              "OPERATION_TYPE_SELL",
+              "OPERATION_TYPE_COUPON",
+              "OPERATION_TYPE_SUCCESS_FEE",
+              "OPERATION_TYPE_DIVIDEND_TRANSFER",
+              "OPERATION_TYPE_ACCRUING_VARMARGIN",
+              "OPERATION_TYPE_WRITING_OFF_VARMARGIN",
+              "OPERATION_TYPE_DELIVERY_BUY",
+              "OPERATION_TYPE_DELIVERY_SELL",
+              "OPERATION_TYPE_TRACK_MFEE",
+              "OPERATION_TYPE_TRACK_PFEE",
+              "OPERATION_TYPE_TAX_PROGRESSIVE",
+              "OPERATION_TYPE_BOND_TAX_PROGRESSIVE",
+              "OPERATION_TYPE_DIVIDEND_TAX_PROGRESSIVE",
+              "OPERATION_TYPE_BENEFIT_TAX_PROGRESSIVE",
+              "OPERATION_TYPE_TAX_CORRECTION_PROGRESSIVE",
+              "OPERATION_TYPE_TAX_REPO_PROGRESSIVE",
+              "OPERATION_TYPE_TAX_REPO",
+              "OPERATION_TYPE_TAX_REPO_HOLD",
+              "OPERATION_TYPE_TAX_REPO_REFUND",
+              "OPERATION_TYPE_TAX_REPO_HOLD_PROGRESSIVE",
+              "OPERATION_TYPE_TAX_REPO_REFUND_PROGRESSIVE",
+              "OPERATION_TYPE_DIV_EXT",
+              "OPERATION_TYPE_TAX_CORRECTION_COUPON",
+              "OPERATION_TYPE_CASH_FEE",
+              "OPERATION_TYPE_OUT_FEE",
+              "OPERATION_TYPE_OUT_STAMP_DUTY",
+              "OPERATION_TYPE_OUTPUT_SWIFT",
+              "OPERATION_TYPE_INPUT_SWIFT",
+              "OPERATION_TYPE_OUTPUT_ACQUIRING",
+              "OPERATION_TYPE_INPUT_ACQUIRING",
+              "OPERATION_TYPE_OUTPUT_PENALTY",
+              "OPERATION_TYPE_ADVICE_FEE",
+              "OPERATION_TYPE_TRANS_IIS_BS",
+              "OPERATION_TYPE_TRANS_BS_BS",
+              "OPERATION_TYPE_OUT_MULTI",
+              "OPERATION_TYPE_INP_MULTI",
+              "OPERATION_TYPE_OVER_PLACEMENT",
+              "OPERATION_TYPE_OVER_COM",
+              "OPERATION_TYPE_OVER_INCOME",
+              "OPERATION_TYPE_OPTION_EXPIRATION",
+              "OPERATION_TYPE_FUTURE_EXPIRATION"
+            ],
+            "type": "string"
+          },
+          "yield": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "yieldRelative": {
+            "$ref": "#/components/schemas/Quotation"
+          }
+        },
+        "type": "object"
+      },
+      "OperationItemTrade": {
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "num": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "quantity": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "yield": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "yieldRelative": {
+            "$ref": "#/components/schemas/Quotation"
+          }
+        },
+        "type": "object"
+      },
+      "OperationItemTrades": {
+        "properties": {
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/OperationItemTrade"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Order": {
+        "properties": {
+          "price": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "quantity": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PortfolioPosition": {
+        "properties": {
+          "averagePositionPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "averagePositionPriceFifo": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "averagePositionPricePt": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "blockedLots": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "currentNkd": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "currentPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "dailyYield": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "expectedYield": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "expectedYieldFifo": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentType": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "quantityLots": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "varMargin": {
+            "$ref": "#/components/schemas/MoneyValue"
+          }
+        },
+        "type": "object"
+      },
+      "PortfolioResponse": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "dailyYield": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "dailyYieldRelative": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "expectedYield": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioPosition"
+            },
+            "type": "array"
+          },
+          "totalAmountBonds": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountCurrencies": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountEtf": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountFutures": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountOptions": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountPortfolio": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountShares": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "totalAmountSp": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "virtualPositions": {
+            "items": {
+              "$ref": "#/components/schemas/VirtualPortfolioPosition"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PositionsFutures": {
+        "properties": {
+          "balance": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "blocked": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PositionsOptions": {
+        "properties": {
+          "balance": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "blocked": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PositionsResponse": {
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "blocked": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyValue"
+            },
+            "type": "array"
+          },
+          "futures": {
+            "items": {
+              "$ref": "#/components/schemas/PositionsFutures"
+            },
+            "type": "array"
+          },
+          "limitsLoadingInProgress": {
+            "type": "boolean"
+          },
+          "money": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyValue"
+            },
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PositionsOptions"
+            },
+            "type": "array"
+          },
+          "securities": {
+            "items": {
+              "$ref": "#/components/schemas/PositionsSecurities"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PositionsSecurities": {
+        "properties": {
+          "balance": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "blocked": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "exchangeBlocked": {
+            "type": "boolean"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentType": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Quotation": {
+        "properties": {
+          "nano": {
+            "type": "integer"
+          },
+          "units": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxPayInResponse": {
+        "properties": {
+          "balance": {
+            "$ref": "#/components/schemas/MoneyValue"
+          }
+        },
+        "type": "object"
+      },
+      "TimeInterval": {
+        "properties": {
+          "endTs": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "startTs": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Trade": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "TRADE_DIRECTION_UNSPECIFIED",
+              "TRADE_DIRECTION_BUY",
+              "TRADE_DIRECTION_SELL"
+            ],
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "quantity": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tradeSource": {
+            "enum": [
+              "TRADE_SOURCE_UNSPECIFIED",
+              "TRADE_SOURCE_EXCHANGE",
+              "TRADE_SOURCE_DEALER",
+              "TRADE_SOURCE_ALL"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TradingDay": {
+        "properties": {
+          "clearingEndTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "clearingStartTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "closingAuctionEndTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "closingAuctionStartTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eveningEndTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eveningOpeningAuctionStartTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eveningStartTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "intervals": {
+            "items": {
+              "$ref": "#/components/schemas/TradingInterval"
+            },
+            "type": "array"
+          },
+          "isTradingDay": {
+            "type": "boolean"
+          },
+          "openingAuctionEndTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "openingAuctionStartTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "premarketEndTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "premarketStartTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "startTime": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TradingInterval": {
+        "properties": {
+          "interval": {
+            "$ref": "#/components/schemas/TimeInterval"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TradingSchedule": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/TradingDay"
+            },
+            "type": "array"
+          },
+          "exchange": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TradingSchedulesResponse": {
+        "properties": {
+          "exchanges": {
+            "items": {
+              "$ref": "#/components/schemas/TradingSchedule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "VirtualPortfolioPosition": {
+        "properties": {
+          "averagePositionPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "averagePositionPriceFifo": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "currentPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "dailyYield": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "expectedYield": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "expectedYieldFifo": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "expireDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "instrumentType": {
+            "type": "string"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "positionUid": {
+            "type": "string"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "ticker": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WithdrawLimitsResponse": {
+        "properties": {
+          "blocked": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyValue"
+            },
+            "type": "array"
+          },
+          "blockedGuarantee": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyValue"
+            },
+            "type": "array"
+          },
+          "money": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyValue"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "InstrumentSummary": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "classCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lot": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "uid",
+          "ticker",
+          "classCode",
+          "name",
+          "currency",
+          "lot"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "integer"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}

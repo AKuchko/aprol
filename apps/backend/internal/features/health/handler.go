@@ -1,6 +1,9 @@
 package health
 
-import "net/http"
+import (
+	"log"
+	"net/http"
+)
 
 func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", handle)
@@ -8,5 +11,7 @@ func Register(mux *http.ServeMux) {
 
 func handle(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status":"ok"}`))
+	if _, err := w.Write([]byte(`{"status":"ok"}`)); err != nil {
+		log.Print("failed to write health response")
+	}
 }
