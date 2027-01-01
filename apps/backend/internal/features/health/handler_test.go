@@ -11,7 +11,8 @@ func TestHealth(t *testing.T) {
 	Register(mux)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/health", nil))
-	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/json" || w.Body.String() != `{"status":"ok"}` {
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/json" ||
+		w.Body.String() != `{"status":"ok"}` {
 		t.Fatalf("unexpected response: %d %v %s", w.Code, w.Header(), w.Body)
 	}
 }
