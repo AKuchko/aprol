@@ -30,6 +30,8 @@ func Broker(err error) Error {
 	switch s.Code() {
 	case codes.InvalidArgument, codes.OutOfRange:
 		return Error{400, "BROKER_INVALID_ARGUMENT", "Брокер отклонил параметры запроса."}
+	case codes.Unimplemented:
+		return Error{403, "OPERATION_UNAVAILABLE", "Операция недоступна для данного подключения."}
 	case codes.NotFound:
 		return Error{404, "BROKER_NOT_FOUND", "Объект не найден у брокера."}
 	case codes.FailedPrecondition, codes.AlreadyExists:

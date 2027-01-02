@@ -86,7 +86,10 @@ func Result[T any](v *T) any { return v }
 var accountPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 func AccountID(r *http.Request) (string, error) {
-	id := r.PathValue("id")
+	return ValidateAccountID(r.PathValue("id"))
+}
+
+func ValidateAccountID(id string) (string, error) {
 	if !accountPattern.MatchString(id) {
 		return "", errors.New("некорректный id счёта")
 	}

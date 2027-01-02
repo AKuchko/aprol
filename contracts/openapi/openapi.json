@@ -669,6 +669,61 @@
         "tags": [
           "Счета и портфель"
         ]
+      },
+      "post": {
+        "operationId": "openaccount",
+        "summary": "Открыть счёт",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Операция недоступна для данного подключения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
       }
     },
     "/api/v1/accounts/{id}/portfolio": {
@@ -879,159 +934,6 @@
         ]
       }
     },
-    "/api/v1/sandbox/accounts": {
-      "post": {
-        "operationId": "openaccount",
-        "summary": "Открыть виртуальный счёт",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenSandboxAccountResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Ошибка запроса или брокера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "tags": [
-          "Песочница"
-        ]
-      }
-    },
-    "/api/v1/sandbox/accounts/{id}/deposit": {
-      "post": {
-        "operationId": "deposit",
-        "summary": "Пополнить виртуальный счёт в рублях",
-        "parameters": [
-          {
-            "name": "id",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SandboxPayInResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Ошибка запроса или брокера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "amount": {
-                    "type": "string",
-                    "example": "1000.50",
-                    "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$",
-                    "description": "Сумма строго больше нуля"
-                  }
-                },
-                "required": [
-                  "amount"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "tags": [
-          "Песочница"
-        ]
-      }
-    },
-    "/api/v1/sandbox/accounts/{id}": {
-      "delete": {
-        "operationId": "closeaccount",
-        "summary": "Закрыть виртуальный счёт",
-        "parameters": [
-          {
-            "name": "id",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CloseSandboxAccountResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Ошибка запроса или брокера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Песочница"
-        ]
-      }
-    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -1150,6 +1052,352 @@
           }
         }
       }
+    },
+    "/api/v1/orders": {
+      "post": {
+        "operationId": "postOrder",
+        "summary": "Выставить заявку",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostOrderResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Заявки"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrder"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getOrders",
+        "summary": "Активные заявки",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOrdersResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Заявки"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "operationId": "getOrderState",
+        "summary": "Состояние заявки",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "idType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exchange",
+                "request"
+              ],
+              "default": "exchange",
+              "description": "Для request передайте UUID requestId в пути."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Заявки"
+        ]
+      },
+      "delete": {
+        "operationId": "cancelOrder",
+        "summary": "Отменить заявку",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "idType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exchange",
+                "request"
+              ],
+              "default": "exchange",
+              "description": "Для request передайте UUID requestId в пути."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOrderResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Заявки"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}/deposit": {
+      "post": {
+        "operationId": "deposit",
+        "summary": "Пополнить счёт в рублях",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Операция недоступна для данного подключения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "example": "1000.50",
+                    "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$",
+                    "description": "Сумма строго больше нуля"
+                  }
+                },
+                "required": [
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}": {
+      "delete": {
+        "operationId": "closeaccount",
+        "summary": "Закрыть счёт",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Операция недоступна для данного подключения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
     }
   },
   "components": {
@@ -1227,7 +1475,7 @@
         },
         "type": "object"
       },
-      "CloseSandboxAccountResponse": {
+      "CloseAccountResponse": {
         "properties": {},
         "type": "object"
       },
@@ -1723,7 +1971,7 @@
         },
         "type": "object"
       },
-      "OpenSandboxAccountResponse": {
+      "OpenAccountResponse": {
         "properties": {
           "accountId": {
             "type": "string"
@@ -2203,7 +2451,7 @@
         },
         "type": "object"
       },
-      "SandboxPayInResponse": {
+      "DepositResponse": {
         "properties": {
           "balance": {
             "$ref": "#/components/schemas/MoneyValue"
@@ -2517,6 +2765,309 @@
             ]
           }
         }
+      },
+      "CancelOrderResponse": {
+        "properties": {
+          "responseMetadata": {
+            "$ref": "#/components/schemas/ResponseMetadata"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GetOrdersResponse": {
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderState"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "OrderStage": {
+        "properties": {
+          "executionTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "quantity": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "tradeId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "OrderState": {
+        "properties": {
+          "averagePositionPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "ORDER_DIRECTION_UNSPECIFIED",
+              "ORDER_DIRECTION_BUY",
+              "ORDER_DIRECTION_SELL"
+            ],
+            "type": "string"
+          },
+          "executedCommission": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "executedOrderPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "executionReportStatus": {
+            "enum": [
+              "EXECUTION_REPORT_STATUS_UNSPECIFIED",
+              "EXECUTION_REPORT_STATUS_FILL",
+              "EXECUTION_REPORT_STATUS_REJECTED",
+              "EXECUTION_REPORT_STATUS_CANCELLED",
+              "EXECUTION_REPORT_STATUS_NEW",
+              "EXECUTION_REPORT_STATUS_PARTIALLYFILL"
+            ],
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "initialCommission": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "initialOrderPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "initialSecurityPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "lotsExecuted": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "lotsRequested": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "orderDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderRequestId": {
+            "type": "string"
+          },
+          "orderType": {
+            "enum": [
+              "ORDER_TYPE_UNSPECIFIED",
+              "ORDER_TYPE_LIMIT",
+              "ORDER_TYPE_MARKET",
+              "ORDER_TYPE_BESTPRICE"
+            ],
+            "type": "string"
+          },
+          "serviceCommission": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/OrderStage"
+            },
+            "type": "array"
+          },
+          "totalOrderAmount": {
+            "$ref": "#/components/schemas/MoneyValue"
+          }
+        },
+        "type": "object"
+      },
+      "PostOrderResponse": {
+        "properties": {
+          "aciValue": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "direction": {
+            "enum": [
+              "ORDER_DIRECTION_UNSPECIFIED",
+              "ORDER_DIRECTION_BUY",
+              "ORDER_DIRECTION_SELL"
+            ],
+            "type": "string"
+          },
+          "executedCommission": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "executedOrderPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "executionReportStatus": {
+            "enum": [
+              "EXECUTION_REPORT_STATUS_UNSPECIFIED",
+              "EXECUTION_REPORT_STATUS_FILL",
+              "EXECUTION_REPORT_STATUS_REJECTED",
+              "EXECUTION_REPORT_STATUS_CANCELLED",
+              "EXECUTION_REPORT_STATUS_NEW",
+              "EXECUTION_REPORT_STATUS_PARTIALLYFILL"
+            ],
+            "type": "string"
+          },
+          "figi": {
+            "type": "string"
+          },
+          "initialCommission": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "initialOrderPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "initialOrderPricePt": {
+            "$ref": "#/components/schemas/Quotation"
+          },
+          "initialSecurityPrice": {
+            "$ref": "#/components/schemas/MoneyValue"
+          },
+          "instrumentUid": {
+            "type": "string"
+          },
+          "lotsExecuted": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "lotsRequested": {
+            "pattern": "^-?[0-9]+$",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderRequestId": {
+            "type": "string"
+          },
+          "orderType": {
+            "enum": [
+              "ORDER_TYPE_UNSPECIFIED",
+              "ORDER_TYPE_LIMIT",
+              "ORDER_TYPE_MARKET",
+              "ORDER_TYPE_BESTPRICE"
+            ],
+            "type": "string"
+          },
+          "responseMetadata": {
+            "$ref": "#/components/schemas/ResponseMetadata"
+          },
+          "totalOrderAmount": {
+            "$ref": "#/components/schemas/MoneyValue"
+          }
+        },
+        "type": "object"
+      },
+      "ResponseMetadata": {
+        "properties": {
+          "serverTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "trackingId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CreateOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Ключ идемпотентности. Новый UUID для каждой новой заявки."
+          },
+          "uid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Количество лотов, положительное int64"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "market",
+              "limit"
+            ]
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})(\\.[0-9]{1,9})?$",
+            "description": "Положительная цена лимитной заявки"
+          }
+        },
+        "required": [
+          "requestId",
+          "uid",
+          "quantity",
+          "direction",
+          "type"
+        ],
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "market"
+                ]
+              }
+            },
+            "not": {
+              "required": [
+                "price"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "limit"
+                ]
+              }
+            },
+            "required": [
+              "price"
+            ]
+          }
+        ]
       }
     },
     "securitySchemes": {

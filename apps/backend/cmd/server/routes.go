@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"net/http"
 
 	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
-	"aprol/backend/internal/apierror"
 	"aprol/backend/internal/auth"
 	"aprol/backend/internal/features/accounts"
 	"aprol/backend/internal/features/candles"
@@ -25,6 +27,7 @@ import (
 	"aprol/backend/internal/features/openaccount"
 	"aprol/backend/internal/features/operations"
 	"aprol/backend/internal/features/orderbook"
+	"aprol/backend/internal/features/orders"
 	"aprol/backend/internal/features/portfolio"
 	"aprol/backend/internal/features/positions"
 	"aprol/backend/internal/features/prices"
@@ -38,6 +41,7 @@ import (
 )
 
 type calls struct {
+	orders            orders.Calls
 	listshares        httpapi.RPC[pb.InstrumentsRequest, pb.SharesResponse]
 	listbonds         httpapi.RPC[pb.InstrumentsRequest, pb.BondsResponse]
 	listetfs          httpapi.RPC[pb.InstrumentsRequest, pb.EtfsResponse]
@@ -93,6 +97,12 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	c.schedule = i.TradingSchedules
 
 	if sandbox {
+		c.orders = orders.Calls{
+			Post:   s.PostSandboxOrder,
+			List:   s.GetSandboxOrders,
+			State:  s.GetSandboxOrderState,
+			Cancel: s.CancelSandboxOrder,
+		}
 		c.openaccount = s.OpenSandboxAccount
 		c.deposit = s.SandboxPayIn
 		c.closeaccount = s.CloseSandboxAccount
@@ -103,6 +113,17 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 		c.withdrawlimits = s.GetSandboxWithdrawLimits
 		c.operations = s.GetSandboxOperationsByCursor
 	} else {
+		c.openaccount = unsupported[pb.OpenSandboxAccountRequest, pb.OpenSandboxAccountResponse]
+		c.deposit = unsupported[pb.SandboxPayInRequest, pb.SandboxPayInResponse]
+		c.closeaccount = unsupported[pb.CloseSandboxAccountRequest, pb.CloseSandboxAccountResponse]
+
+		client := pb.NewOrdersServiceClient(conn)
+		c.orders = orders.Calls{
+			Post:   client.PostOrder,
+			List:   client.GetOrders,
+			State:  client.GetOrderState,
+			Cancel: client.CancelOrder,
+		}
 		c.accounts = u.GetAccounts
 		c.portfolio = o.GetPortfolio
 		c.positions = o.GetPositions
@@ -146,21 +167,20 @@ func brokerRoutes(conn grpc.ClientConnInterface, sandbox bool) *http.ServeMux {
 	tradingstatus.Register(mux, c.tradingstatus)
 	schedule.Register(mux, c.schedule)
 
+	orders.Register(mux, c.orders)
 	accounts.Register(mux, c.accounts)
 	portfolio.Register(mux, c.portfolio)
 	positions.Register(mux, c.positions)
 	withdrawlimits.Register(mux, c.withdrawlimits)
 	operations.Register(mux, c.operations)
 
-	if sandbox {
-		openaccount.Register(mux, c.openaccount)
-		deposit.Register(mux, c.deposit)
-		closeaccount.Register(mux, c.closeaccount)
-	} else {
-		mux.HandleFunc("/api/v1/sandbox/", func(w http.ResponseWriter, _ *http.Request) {
-			apierror.Error{Status: 403, Code: "SANDBOX_ONLY", Message: "Доступно только в песочнице."}.Write(w)
-		})
-	}
+	openaccount.Register(mux, c.openaccount)
+	deposit.Register(mux, c.deposit)
+	closeaccount.Register(mux, c.closeaccount)
 
 	return mux
+}
+
+func unsupported[Q, R any](context.Context, *Q, ...grpc.CallOption) (*R, error) {
+	return nil, status.Error(codes.Unimplemented, "unsupported broker operation")
 }
