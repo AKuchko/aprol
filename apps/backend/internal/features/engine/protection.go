@@ -86,13 +86,18 @@ func (b Broker) protect(ctx context.Context, s *State) {
 		return
 	}
 
-	res, err := b.Stops.Post(ctx, &pb.PostStopOrderRequest{
+	req := &pb.PostStopOrderRequest{
 		AccountId: s.Account, InstrumentId: s.UID, Quantity: 1, OrderId: s.StopKey,
 		StopPrice: price, Direction: pb.StopOrderDirection_STOP_ORDER_DIRECTION_SELL,
 		StopOrderType:     pb.StopOrderType_STOP_ORDER_TYPE_STOP_LOSS,
 		ExpirationType:    pb.StopOrderExpirationType_STOP_ORDER_EXPIRATION_TYPE_GOOD_TILL_CANCEL,
 		ExchangeOrderType: pb.ExchangeOrderType_EXCHANGE_ORDER_TYPE_MARKET,
-	})
+	}
+	if s.Asset == "bond" {
+		req.PriceType = pb.PriceType_PRICE_TYPE_POINT
+	}
+
+	res, err := b.Stops.Post(ctx, req)
 	if err != nil || res.GetStopOrderId() == "" {
 		s.StopStatus = "unconfirmed"
 		s.Reason = "stop_submission_unconfirmed"

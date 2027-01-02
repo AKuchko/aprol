@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"aprol/backend/internal/httpapi"
+	"aprol/backend/internal/strategy/ema"
 )
 
 const uid = "e6123145-9665-43e0-8413-cd61b8aa9b13"
@@ -41,15 +42,15 @@ func TestSignal(t *testing.T) {
 		data := candles(now, price)
 
 		data = append(data, &pb.HistoricCandle{Close: &pb.Quotation{Units: 1}})
-		if _, got := signal(data, now); got != want {
+		if _, got := signal(data, now, ema.Periods{}); got != want {
 			t.Errorf("%d: %s", price, got)
 		}
 
-		if c, _ := signal(data, now.Add(interval)); c != nil {
+		if c, _ := signal(data, now.Add(interval), ema.Periods{}); c != nil {
 			t.Fatal("stale signal")
 		}
 
-		if c, _ := signal(data[:21], now); c != nil {
+		if c, _ := signal(data[:21], now, ema.Periods{}); c != nil {
 			t.Fatal("not warmed up")
 		}
 	}
@@ -135,6 +136,7 @@ func request(t *testing.T, e *Engine, path, body string, want int) State {
 
 func TestControls(t *testing.T) {
 	request(t, &Engine{}, "start", "{}", 400)
+	request(t, &Engine{}, "start", strings.Replace(config, "}", `,"emaFast":20,"emaSlow":10}`, 1), 400)
 	request(t, &Engine{}, "start", config, 503)
 }
 
@@ -143,11 +145,12 @@ const config = `{"accountId":"acc","uid":"` + uid + `","maxLotRub":1100}`
 func cycle(t *testing.T, e *Engine, now time.Time) State {
 	t.Helper()
 
-	if err := e.tick(t.Context(), now); err != nil {
+	i := e.instance(key{"acc", uid})
+	if err := i.tick(t.Context(), now); err != nil {
 		t.Fatal(err)
 	}
 
-	s, err := e.read(t.Context())
+	s, err := i.read(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +224,7 @@ func TestEnginePostgres(t *testing.T) {
 	}
 
 	cycle(t, e, next)
-	request(t, e, "stop", "", 200)
+	request(t, e, "acc/"+uid+"/stop", "", 200)
 
 	checkEvents(t, e)
 }
@@ -229,7 +232,7 @@ func TestEnginePostgres(t *testing.T) {
 func checkEvents(t *testing.T, e *Engine) {
 	t.Helper()
 
-	events, err := e.events(t.Context())
+	events, err := e.events(t.Context(), key{})
 	if err != nil || len(events) < 6 || events[0].State.Running || events[0].State.Long {
 		t.Fatal(err, events)
 	}

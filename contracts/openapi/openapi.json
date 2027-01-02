@@ -1402,7 +1402,7 @@
     "/api/v1/engine": {
       "get": {
         "operationId": "engine",
-        "summary": "Состояние движка",
+        "summary": "Все настроенные инструменты и счета текущего подключения",
         "tags": [
           "Торговый движок"
         ],
@@ -1412,7 +1412,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EngineState"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EngineState"
+                  }
                 }
               }
             }
@@ -1433,7 +1436,7 @@
     "/api/v1/engine/start": {
       "post": {
         "operationId": "engineStart",
-        "summary": "Запустить автоматическую торговлю EMA 9/21",
+        "summary": "Запустить EMA для пары счёт и инструмент",
         "tags": [
           "Торговый движок"
         ],
@@ -1459,7 +1462,7 @@
             }
           }
         },
-        "description": "Запускает выставление лимитных заявок по одному лоту. Состояние сохраняется при перезапуске. В production заявки реальные.",
+        "description": "Запуск разрешает реальные заявки в production. Другие инструменты продолжают работать. Поддерживаются рублёвые акции, фонды и облигации с рублёвым номиналом и НКД.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1475,7 +1478,7 @@
     "/api/v1/engine/stop": {
       "post": {
         "operationId": "engineStop",
-        "summary": "Остановить стратегию, сохранив стоп-лосс у брокера",
+        "summary": "Остановить все стратегии текущего подключения",
         "tags": [
           "Торговый движок"
         ],
@@ -1485,7 +1488,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EngineState"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EngineState"
+                  }
                 }
               }
             }
@@ -1501,7 +1507,7 @@
             }
           }
         },
-        "description": "Открытая позиция сохраняется. Проверяйте pending и stopStatus."
+        "description": "Возвращает только остановленные экземпляры. Стоп-заявки сохраняются у брокера."
       }
     },
     "/api/v1/engine/events": {
@@ -1536,6 +1542,186 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/engine/{accountId}/{uid}": {
+      "get": {
+        "operationId": "engineInstance",
+        "summary": "Состояние инструмента на счёте",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Инструмент не настроен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/engine/{accountId}/{uid}/events": {
+      "get": {
+        "operationId": "engineInstanceEvents",
+        "summary": "Последние 100 событий инструмента на счёте",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EngineEvent"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/engine/{accountId}/{uid}/stop": {
+      "post": {
+        "operationId": "engineInstanceStop",
+        "summary": "Остановить торговлю одним инструментом на счёте",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Инструмент не настроен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Открытая позиция сохраняется. Проверяйте pending и stopStatus.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ]
       }
     }
   },
@@ -3238,6 +3424,18 @@
             "minimum": 0,
             "maximum": 10,
             "description": "Множитель ATR(14), целое от 1 до 10. По умолчанию 2 при отсутствии фиксированного стопа."
+          },
+          "emaFast": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 286,
+            "description": "Быстрый период EMA. По умолчанию 9."
+          },
+          "emaSlow": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 287,
+            "description": "Медленный период EMA, больше быстрого. По умолчанию 21."
           }
         },
         "required": [
@@ -3260,7 +3458,31 @@
             }
           }
         },
-        "description": "Стоп-лосс у брокера до отмены. При активации выставляется рыночная заявка. Цена исполнения не гарантирована."
+        "description": "Стоп-лосс у брокера до отмены. При активации выставляется рыночная заявка. Цена исполнения не гарантирована. Укажите оба периода EMA или пропустите оба. Для каждой пары счёт и UID создаётся отдельный экземпляр.",
+        "oneOf": [
+          {
+            "required": [
+              "emaFast",
+              "emaSlow"
+            ]
+          },
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "emaFast"
+                  ]
+                },
+                {
+                  "required": [
+                    "emaSlow"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       },
       "EngineState": {
         "type": "object",
@@ -3301,7 +3523,8 @@
             "type": "string"
           },
           "price": {
-            "type": "string"
+            "type": "string",
+            "description": "Лимитная цена в рублях за бумагу без НКД."
           },
           "stopLossBps": {
             "type": "integer",
@@ -3317,13 +3540,15 @@
           },
           "stopDistanceNano": {
             "type": "string",
-            "description": "Расстояние стопа в миллиардных долях рубля"
+            "description": "Для облигаций в пунктах, для остальных инструментов в рублях. Масштаб 10⁹."
           },
           "entryPrice": {
-            "type": "string"
+            "type": "string",
+            "description": "Для облигаций в пунктах, для остальных инструментов в рублях."
           },
           "stopLossPrice": {
-            "type": "string"
+            "type": "string",
+            "description": "Для облигаций в пунктах, для остальных инструментов в рублях."
           },
           "stopTriggered": {
             "type": "boolean"
@@ -3338,7 +3563,7 @@
           },
           "priceStepNano": {
             "type": "string",
-            "description": "Шаг цены в миллиардных долях рубля"
+            "description": "Для облигаций в пунктах, для остальных инструментов в рублях. Масштаб 10⁹."
           },
           "stopStatus": {
             "type": "string",
@@ -3353,6 +3578,25 @@
               "triggered"
             ],
             "description": "Последний известный статус. Подтверждённой защите соответствует active."
+          },
+          "asset": {
+            "type": "string",
+            "enum": [
+              "",
+              "share",
+              "etf",
+              "bond"
+            ]
+          },
+          "reservedNano": {
+            "type": "string",
+            "description": "Резерв покупки в миллиардных долях рубля без комиссии."
+          },
+          "emaFast": {
+            "type": "integer"
+          },
+          "emaSlow": {
+            "type": "integer"
           }
         },
         "required": [
@@ -3377,7 +3621,11 @@
           "stopOrderId",
           "stopRequestId",
           "priceStepNano",
-          "stopStatus"
+          "stopStatus",
+          "asset",
+          "reservedNano",
+          "emaFast",
+          "emaSlow"
         ],
         "additionalProperties": false
       },

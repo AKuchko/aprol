@@ -19,17 +19,27 @@ var uidPattern = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 
 func (e *Engine) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/engine", func(w http.ResponseWriter, r *http.Request) {
-		s, err := e.read(r.Context())
+		s, err := e.list(r.Context())
 		respond(w, s, err)
 	})
 	mux.HandleFunc("GET /api/v1/engine/events", func(w http.ResponseWriter, r *http.Request) {
-		events, err := e.events(r.Context())
+		events, err := e.events(r.Context(), key{})
 		respond(w, events, err)
 	})
 	mux.HandleFunc("POST /api/v1/engine/stop", func(w http.ResponseWriter, r *http.Request) {
-		s, err := e.stop(r.Context())
+		s, err := e.stopAll(r.Context())
 		respond(w, s, err)
 	})
+
+	const path = "/api/v1/engine/{accountId}/{uid}"
+	mux.HandleFunc("GET "+path, e.scoped(func(ctx context.Context, i instance) (any, error) { return i.read(ctx) }))
+	mux.HandleFunc(
+		"POST "+path+"/stop",
+		e.scoped(func(ctx context.Context, i instance) (any, error) { return i.stop(ctx) }),
+	)
+	mux.HandleFunc("GET "+path+"/events", e.scoped(func(ctx context.Context, i instance) (any, error) {
+		return e.events(ctx, i.key)
+	}))
 	mux.HandleFunc("POST /api/v1/engine/start", func(w http.ResponseWriter, r *http.Request) {
 		var c Config
 
@@ -37,11 +47,11 @@ func (e *Engine) Register(mux *http.ServeMux) {
 
 		_, invalid := httpapi.ValidateAccountID(c.Account)
 		if err != nil || invalid != nil || !uidPattern.MatchString(c.UID) || c.MaxLotRub < 1 ||
-			c.MaxLotRub > 9_000_000_000 || !c.validStop() {
+			c.MaxLotRub > 9_000_000_000 || !c.validStop() || !c.ValidPeriods() {
 			apierror.Error{
 				Status:  400,
 				Code:    "INVALID_REQUEST",
-				Message: "Проверьте счёт, UID, лимит и параметры стоп-лосса.",
+				Message: "Проверьте счёт, UID, лимит, стоп и периоды EMA.",
 			}.Write(
 				w,
 			)
@@ -64,9 +74,25 @@ type event struct {
 	State State     `json:"state"`
 }
 
-func (e *Engine) events(ctx context.Context) ([]event, error) {
+func (e *Engine) scoped(fn func(context.Context, instance) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := httpapi.ValidateAccountID(r.PathValue("accountId"))
+
+		uid := r.PathValue("uid")
+		if err != nil || !uidPattern.MatchString(uid) {
+			apierror.Error{Status: 400, Code: "INVALID_REQUEST", Message: "Проверьте счёт и UID."}.Write(w)
+			return
+		}
+
+		result, err := fn(r.Context(), e.instance(key{id, uid}))
+		respond(w, result, err)
+	}
+}
+
+func (e *Engine) events(ctx context.Context, k key) ([]event, error) {
 	rows, err := e.db.Query(ctx, `SELECT created_at,state FROM aprol.engine_events
- WHERE endpoint=$1 ORDER BY id DESC LIMIT 100`, e.endpoint)
+ WHERE endpoint=$1 AND ($2::text='' OR (state->>'accountId'=$2 AND state->>'uid'=$3))
+ ORDER BY id DESC LIMIT 100`, e.endpoint, k.Account, k.UID)
 	if err != nil {
 		return nil, err
 	}
@@ -75,6 +101,11 @@ func (e *Engine) events(ctx context.Context) ([]event, error) {
 }
 
 func respond(w http.ResponseWriter, v any, err error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		apierror.Error{Status: 404, Code: "INSTANCE_NOT_FOUND", Message: "Инструмент не настроен."}.Write(w)
+		return
+	}
+
 	if errors.Is(err, errConflict) {
 		apierror.Error{Status: 409, Code: "ENGINE_BUSY", Message: "Проверьте состояние движка и позицию."}.Write(w)
 		return
