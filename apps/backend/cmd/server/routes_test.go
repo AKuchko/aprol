@@ -51,9 +51,9 @@ func TestSandboxRoutes(t *testing.T) {
 			"accounts/acc-1/operations?from=2026-03-01T10:00:00Z&to=2026-03-01T10:05:00Z&limit=12&cursor=next",
 			"GetSandboxOperationsByCursor",
 		},
-		{"POST", "sandbox/accounts", "OpenSandboxAccount"},
-		{"POST", "sandbox/accounts/acc-1/deposit", "SandboxPayIn"},
-		{"DELETE", "sandbox/accounts/acc-1", "CloseSandboxAccount"},
+		{"POST", "accounts", "OpenSandboxAccount"},
+		{"POST", "accounts/acc-1/deposit", "SandboxPayIn"},
+		{"DELETE", "accounts/acc-1", "CloseSandboxAccount"},
 	} {
 		t.Run(tc.rpc, func(t *testing.T) {
 			b := new(fakeBroker)
@@ -92,12 +92,12 @@ func TestInvalidRequests(t *testing.T) {
 		{"GET", "market/orderbook?uid=x&depth=0", ""},
 		{"GET", "market/prices", ""},
 		{"GET", "instruments/search?query=%20", ""},
-		{"POST", "sandbox/accounts/1/deposit", `{"amount":"-1"}`},
-		{"POST", "sandbox/accounts/1/deposit", `{"amount":"0.00"}`},
-		{"POST", "sandbox/accounts/1/deposit", `{"amount":"12.345"}`},
-		{"POST", "sandbox/accounts/1/deposit", `{"amount":1.5}`},
-		{"POST", "sandbox/accounts", `{"unknown":true}`},
-		{"POST", "sandbox/accounts", "null"},
+		{"POST", "accounts/1/deposit", `{"amount":"-1"}`},
+		{"POST", "accounts/1/deposit", `{"amount":"0.00"}`},
+		{"POST", "accounts/1/deposit", `{"amount":"12.345"}`},
+		{"POST", "accounts/1/deposit", `{"amount":1.5}`},
+		{"POST", "accounts", `{"unknown":true}`},
+		{"POST", "accounts", "null"},
 	} {
 		b := new(fakeBroker)
 		w := httptest.NewRecorder()
@@ -124,10 +124,15 @@ func TestProduction(t *testing.T) {
 			method = http.MethodDelete
 		}
 
-		h.ServeHTTP(w, httptest.NewRequest(method, "/api/v1/sandbox/"+path, nil))
+		var body string
+		if path == "accounts/1/deposit" {
+			body = `{"amount":"1"}`
+		}
+
+		h.ServeHTTP(w, httptest.NewRequest(method, "/api/v1/"+path, strings.NewReader(body)))
 
 		if w.Code != 403 || b.method != "" {
-			t.Fatalf("sandbox route enabled: %s", path)
+			t.Fatalf("unsupported operation enabled: %s", path)
 		}
 	}
 

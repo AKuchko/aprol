@@ -23,7 +23,9 @@ func TestAuthBoundary(t *testing.T) {
 	for _, tc := range []struct{ method, path string }{
 		{"GET", "/api/v1/accounts"},
 		{"GET", "/api/v1/shares"},
-		{"POST", "/api/v1/sandbox/accounts"},
+		{"POST", "/api/v1/accounts"},
+		{"POST", "/api/v1/accounts/1/deposit"},
+		{"DELETE", "/api/v1/accounts/1"},
 		{"GET", "/api/v1/auth/me"},
 		{"POST", "/api/v1/auth/logout"},
 	} {

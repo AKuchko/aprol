@@ -9,7 +9,7 @@ import (
 )
 
 func Register(mux *http.ServeMux, call httpapi.RPC[pb.OpenSandboxAccountRequest, pb.OpenSandboxAccountResponse]) {
-	httpapi.Handle(mux, "POST /api/v1/sandbox/accounts", call, request, httpapi.Result[pb.OpenSandboxAccountResponse])
+	httpapi.Handle(mux, "POST /api/v1/accounts", call, request, httpapi.Result[pb.OpenSandboxAccountResponse])
 }
 
 func request(r *http.Request) (*pb.OpenSandboxAccountRequest, error) {

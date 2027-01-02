@@ -669,6 +669,61 @@
         "tags": [
           "Счета и портфель"
         ]
+      },
+      "post": {
+        "operationId": "openaccount",
+        "summary": "Открыть счёт",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Операция недоступна для данного подключения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
       }
     },
     "/api/v1/accounts/{id}/portfolio": {
@@ -879,159 +934,6 @@
         ]
       }
     },
-    "/api/v1/sandbox/accounts": {
-      "post": {
-        "operationId": "openaccount",
-        "summary": "Открыть виртуальный счёт",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenSandboxAccountResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Ошибка запроса или брокера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "tags": [
-          "Песочница"
-        ]
-      }
-    },
-    "/api/v1/sandbox/accounts/{id}/deposit": {
-      "post": {
-        "operationId": "deposit",
-        "summary": "Пополнить виртуальный счёт в рублях",
-        "parameters": [
-          {
-            "name": "id",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SandboxPayInResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Ошибка запроса или брокера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "amount": {
-                    "type": "string",
-                    "example": "1000.50",
-                    "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$",
-                    "description": "Сумма строго больше нуля"
-                  }
-                },
-                "required": [
-                  "amount"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "tags": [
-          "Песочница"
-        ]
-      }
-    },
-    "/api/v1/sandbox/accounts/{id}": {
-      "delete": {
-        "operationId": "closeaccount",
-        "summary": "Закрыть виртуальный счёт",
-        "parameters": [
-          {
-            "name": "id",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CloseSandboxAccountResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Ошибка запроса или брокера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Песочница"
-        ]
-      }
-    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -1150,6 +1052,132 @@
           }
         }
       }
+    },
+    "/api/v1/accounts/{id}/deposit": {
+      "post": {
+        "operationId": "deposit",
+        "summary": "Пополнить счёт в рублях",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Операция недоступна для данного подключения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "example": "1000.50",
+                    "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,2})?$",
+                    "description": "Сумма строго больше нуля"
+                  }
+                },
+                "required": [
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
+    },
+    "/api/v1/accounts/{id}": {
+      "delete": {
+        "operationId": "closeaccount",
+        "summary": "Закрыть счёт",
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseAccountResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или брокера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Операция недоступна для данного подключения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Счета и портфель"
+        ]
+      }
     }
   },
   "components": {
@@ -1227,7 +1255,7 @@
         },
         "type": "object"
       },
-      "CloseSandboxAccountResponse": {
+      "CloseAccountResponse": {
         "properties": {},
         "type": "object"
       },
@@ -1723,7 +1751,7 @@
         },
         "type": "object"
       },
-      "OpenSandboxAccountResponse": {
+      "OpenAccountResponse": {
         "properties": {
           "accountId": {
             "type": "string"
@@ -2203,7 +2231,7 @@
         },
         "type": "object"
       },
-      "SandboxPayInResponse": {
+      "DepositResponse": {
         "properties": {
           "balance": {
             "$ref": "#/components/schemas/MoneyValue"

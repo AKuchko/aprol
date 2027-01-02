@@ -11,7 +11,7 @@ import (
 func Register(mux *http.ServeMux, call httpapi.RPC[pb.CloseSandboxAccountRequest, pb.CloseSandboxAccountResponse]) {
 	httpapi.Handle(
 		mux,
-		"DELETE /api/v1/sandbox/accounts/{id}",
+		"DELETE /api/v1/accounts/{id}",
 		call,
 		request,
 		httpapi.Result[pb.CloseSandboxAccountResponse],

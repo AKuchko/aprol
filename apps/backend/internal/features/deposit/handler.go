@@ -15,7 +15,7 @@ import (
 func Register(mux *http.ServeMux, call httpapi.RPC[pb.SandboxPayInRequest, pb.SandboxPayInResponse]) {
 	httpapi.Handle(
 		mux,
-		"POST /api/v1/sandbox/accounts/{id}/deposit",
+		"POST /api/v1/accounts/{id}/deposit",
 		call,
 		request,
 		httpapi.Result[pb.SandboxPayInResponse],

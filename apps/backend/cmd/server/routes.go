@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"net/http"
 
 	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
-	"aprol/backend/internal/apierror"
 	"aprol/backend/internal/auth"
 	"aprol/backend/internal/features/accounts"
 	"aprol/backend/internal/features/candles"
@@ -103,6 +105,10 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 		c.withdrawlimits = s.GetSandboxWithdrawLimits
 		c.operations = s.GetSandboxOperationsByCursor
 	} else {
+		c.openaccount = unsupported[pb.OpenSandboxAccountRequest, pb.OpenSandboxAccountResponse]
+		c.deposit = unsupported[pb.SandboxPayInRequest, pb.SandboxPayInResponse]
+		c.closeaccount = unsupported[pb.CloseSandboxAccountRequest, pb.CloseSandboxAccountResponse]
+
 		c.accounts = u.GetAccounts
 		c.portfolio = o.GetPortfolio
 		c.positions = o.GetPositions
@@ -152,15 +158,13 @@ func brokerRoutes(conn grpc.ClientConnInterface, sandbox bool) *http.ServeMux {
 	withdrawlimits.Register(mux, c.withdrawlimits)
 	operations.Register(mux, c.operations)
 
-	if sandbox {
-		openaccount.Register(mux, c.openaccount)
-		deposit.Register(mux, c.deposit)
-		closeaccount.Register(mux, c.closeaccount)
-	} else {
-		mux.HandleFunc("/api/v1/sandbox/", func(w http.ResponseWriter, _ *http.Request) {
-			apierror.Error{Status: 403, Code: "SANDBOX_ONLY", Message: "Доступно только в песочнице."}.Write(w)
-		})
-	}
+	openaccount.Register(mux, c.openaccount)
+	deposit.Register(mux, c.deposit)
+	closeaccount.Register(mux, c.closeaccount)
 
 	return mux
+}
+
+func unsupported[Q, R any](context.Context, *Q, ...grpc.CallOption) (*R, error) {
+	return nil, status.Error(codes.Unimplemented, "unsupported broker operation")
 }
