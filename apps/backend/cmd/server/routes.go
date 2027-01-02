@@ -27,6 +27,7 @@ import (
 	"aprol/backend/internal/features/openaccount"
 	"aprol/backend/internal/features/operations"
 	"aprol/backend/internal/features/orderbook"
+	"aprol/backend/internal/features/orders"
 	"aprol/backend/internal/features/portfolio"
 	"aprol/backend/internal/features/positions"
 	"aprol/backend/internal/features/prices"
@@ -40,6 +41,7 @@ import (
 )
 
 type calls struct {
+	orders            orders.Calls
 	listshares        httpapi.RPC[pb.InstrumentsRequest, pb.SharesResponse]
 	listbonds         httpapi.RPC[pb.InstrumentsRequest, pb.BondsResponse]
 	listetfs          httpapi.RPC[pb.InstrumentsRequest, pb.EtfsResponse]
@@ -95,6 +97,12 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	c.schedule = i.TradingSchedules
 
 	if sandbox {
+		c.orders = orders.Calls{
+			Post:   s.PostSandboxOrder,
+			List:   s.GetSandboxOrders,
+			State:  s.GetSandboxOrderState,
+			Cancel: s.CancelSandboxOrder,
+		}
 		c.openaccount = s.OpenSandboxAccount
 		c.deposit = s.SandboxPayIn
 		c.closeaccount = s.CloseSandboxAccount
@@ -109,6 +117,13 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 		c.deposit = unsupported[pb.SandboxPayInRequest, pb.SandboxPayInResponse]
 		c.closeaccount = unsupported[pb.CloseSandboxAccountRequest, pb.CloseSandboxAccountResponse]
 
+		client := pb.NewOrdersServiceClient(conn)
+		c.orders = orders.Calls{
+			Post:   client.PostOrder,
+			List:   client.GetOrders,
+			State:  client.GetOrderState,
+			Cancel: client.CancelOrder,
+		}
 		c.accounts = u.GetAccounts
 		c.portfolio = o.GetPortfolio
 		c.positions = o.GetPositions
@@ -152,6 +167,7 @@ func brokerRoutes(conn grpc.ClientConnInterface, sandbox bool) *http.ServeMux {
 	tradingstatus.Register(mux, c.tradingstatus)
 	schedule.Register(mux, c.schedule)
 
+	orders.Register(mux, c.orders)
 	accounts.Register(mux, c.accounts)
 	portfolio.Register(mux, c.portfolio)
 	positions.Register(mux, c.positions)
