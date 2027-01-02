@@ -145,7 +145,7 @@ func TestProduction(t *testing.T) {
 }
 
 func TestSwaggerWithoutToken(t *testing.T) {
-	h := routes(nil, true, auth.Store{})
+	h := routes(nil, true, auth.Store{}, nil)
 
 	for _, tc := range []struct{ path, mime string }{
 		{"/swagger/", "text/html"},

@@ -1,0 +1,366 @@
+package engine
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"log"
+	"time"
+
+	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
+	"google.golang.org/grpc/codes"
+	grpcstatus "google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"aprol/backend/internal/features/orders"
+	"aprol/backend/internal/httpapi"
+)
+
+type Broker struct {
+	Stops      StopCalls
+	Orders     orders.Calls
+	Instrument httpapi.RPC[pb.InstrumentRequest, pb.InstrumentResponse]
+	Positions  httpapi.RPC[pb.PositionsRequest, pb.PositionsResponse]
+	Status     httpapi.RPC[pb.GetTradingStatusRequest, pb.GetTradingStatusResponse]
+	Candles    httpapi.RPC[pb.GetCandlesRequest, pb.GetCandlesResponse]
+}
+
+func (e *Engine) Run(ctx context.Context) {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		if err := e.tick(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
+			log.Print("engine: failed to persist cycle")
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (e *Engine) tick(parent context.Context, now time.Time) error {
+	dbctx, done := context.WithTimeout(parent, 14*time.Second)
+	defer done()
+
+	ctx, cancel := context.WithTimeout(dbctx, 12*time.Second)
+	defer cancel()
+
+	var req *pb.PostOrderRequest
+
+	_, err := e.change(dbctx, func(s *State) error {
+		if s.Pending {
+			e.broker.reconcile(ctx, s, now)
+
+			if s.Long && !s.Pending && s.StopID == "" {
+				e.broker.protect(ctx, s)
+			}
+
+			return nil
+		}
+
+		if s.Long && !e.broker.protected(ctx, s) {
+			return nil
+		}
+
+		if s.Running {
+			req = e.broker.decide(ctx, s, now)
+		}
+
+		return nil
+	})
+	if err != nil || req == nil {
+		return err
+	}
+
+	return e.dispatch(dbctx, req, now)
+}
+
+// The request ID is durable before dispatch. Never repost after an ambiguous response.
+func (e *Engine) dispatch(dbctx context.Context, req *pb.PostOrderRequest, now time.Time) error {
+	deadline, _ := dbctx.Deadline()
+
+	ctx, cancel := context.WithDeadline(dbctx, deadline.Add(-time.Second))
+	defer cancel()
+
+	_, err := e.change(dbctx, func(s *State) error {
+		if !s.Pending || s.RequestID != req.OrderId {
+			return nil
+		}
+
+		if !s.Running || time.Until(deadline) < 4*time.Second {
+			s.Pending = false
+			return nil
+		}
+
+		if s.Long && !e.broker.release(ctx, s) {
+			s.Pending = false
+			return nil
+		}
+
+		e.broker.send(ctx, s, req, now)
+
+		return nil
+	})
+
+	return err
+}
+
+func (b Broker) reconcile(ctx context.Context, s *State, now time.Time) {
+	req := &pb.GetOrderStateRequest{
+		AccountId: s.Account, OrderId: s.RequestID,
+		OrderIdType: pb.OrderIdType_ORDER_ID_TYPE_REQUEST.Enum(),
+	}
+
+	res, err := b.Orders.State(ctx, req)
+	if err != nil || res == nil {
+		s.Reason = "awaiting_confirmation"
+		return
+	}
+
+	if res.InstrumentUid != "" && res.InstrumentUid != s.UID ||
+		res.OrderRequestId != "" && res.OrderRequestId != s.RequestID {
+		s.Reason = "order_mismatch"
+		return
+	}
+
+	s.OrderID = res.OrderId
+	b.settle(ctx, s, now, req, res)
+}
+
+func (b Broker) settle(ctx context.Context, s *State, now time.Time, req *pb.GetOrderStateRequest, res *pb.OrderState) {
+	switch res.ExecutionReportStatus {
+	case pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_FILL,
+		pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_CANCELLED,
+		pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_REJECTED:
+		s.Pending = false
+
+		s.Reason = res.ExecutionReportStatus.String()
+		if res.LotsExecuted == 1 {
+			s.filled(res)
+		}
+	default:
+		if !s.Running || now.Sub(s.Candle) >= 2*interval {
+			_, err := b.Orders.Cancel(
+				ctx,
+				&pb.CancelOrderRequest{AccountId: s.Account, OrderId: req.OrderId, OrderIdType: req.OrderIdType},
+			)
+			if err != nil {
+				s.Reason = "cancel_failed"
+			} else {
+				s.Reason = "cancel_requested"
+			}
+		}
+	}
+}
+
+func (b Broker) ready(ctx context.Context, s *State) (int64, string) {
+	status, err := b.Status(ctx, &pb.GetTradingStatusRequest{InstrumentId: &s.UID})
+	if err != nil {
+		return 0, "status_unavailable"
+	}
+
+	if !tradable(status) {
+		return 0, "market_closed"
+	}
+
+	data, err := b.Instrument(ctx, &pb.InstrumentRequest{Id: s.UID, IdType: pb.InstrumentIdType_INSTRUMENT_ID_TYPE_UID})
+	if err != nil {
+		return 0, "instrument_unavailable"
+	}
+
+	i := data.GetInstrument()
+	if i == nil || i.Uid != s.UID || i.Currency != "rub" || i.Lot <= 0 ||
+		i.InstrumentKind != pb.InstrumentType_INSTRUMENT_TYPE_SHARE {
+		return 0, "unsupported_instrument"
+	}
+
+	s.Step = nanos(i.MinPriceIncrement)
+	if s.Step == 0 {
+		return 0, "price_step_unavailable"
+	}
+
+	active, err := b.Orders.List(ctx, &pb.GetOrdersRequest{AccountId: s.Account})
+	if err != nil || active == nil {
+		return 0, "orders_unavailable"
+	}
+
+	for _, o := range active.Orders {
+		if o.InstrumentUid == s.UID || o.InstrumentUid == "" {
+			return 0, "active_order"
+		}
+	}
+
+	return int64(i.Lot), ""
+}
+
+func (b Broker) decide(ctx context.Context, s *State, now time.Time) *pb.PostOrderRequest {
+	lot, reason := b.ready(ctx, s)
+	if reason != "" {
+		s.Reason = reason
+		return nil
+	}
+
+	pos, err := b.Positions(ctx, &pb.PositionsRequest{AccountId: s.Account})
+	if err != nil || pos == nil || pos.LimitsLoadingInProgress {
+		s.Reason = "positions_unavailable"
+		return nil
+	}
+
+	if !matches(pos, s, lot) {
+		s.Reason = "position_mismatch"
+		return nil
+	}
+
+	return b.strategy(ctx, s, now, lot, pos)
+}
+
+func (b Broker) strategy(
+	ctx context.Context,
+	s *State,
+	now time.Time,
+	lot int64,
+	pos *pb.PositionsResponse,
+) *pb.PostOrderRequest {
+	data, err := b.Candles(ctx, &pb.GetCandlesRequest{
+		InstrumentId: &s.UID, From: timestamppb.New(now.Add(-24 * time.Hour)),
+		To: timestamppb.New(now), Interval: pb.CandleInterval_CANDLE_INTERVAL_5_MIN,
+	})
+	if err != nil {
+		s.Reason = "candles_unavailable"
+		return nil
+	}
+
+	candle, side := signal(data.GetCandles(), now)
+	if candle == nil {
+		s.Reason = side
+		return nil
+	}
+
+	if !candle.Time.AsTime().After(s.Candle) {
+		return nil
+	}
+
+	s.Candle = candle.Time.AsTime()
+
+	if side == "buy" && !s.Long && !s.distance(data.GetCandles(), nanos(candle.Close)) {
+		s.Reason = "stop_unavailable"
+		return nil
+	}
+
+	if side == "buy" && !s.Long && !b.canProtect(ctx, s) {
+		return nil
+	}
+
+	return prepare(s, side, candle.Close, lot, pos)
+}
+
+func matches(pos *pb.PositionsResponse, s *State, lot int64) bool {
+	var balance int64
+
+	for _, p := range pos.Securities {
+		if p.InstrumentUid == s.UID {
+			if p.Blocked != 0 || p.ExchangeBlocked {
+				return false
+			}
+
+			balance += p.Balance
+		}
+	}
+
+	return s.Long && balance == lot || !s.Long && balance == 0
+}
+
+func prepare(s *State, side string, price *pb.Quotation, lot int64, pos *pb.PositionsResponse) *pb.PostOrderRequest {
+	s.Reason = "hold"
+	if side == "hold" || s.Long == (side == "buy") {
+		return nil
+	}
+
+	direction := pb.OrderDirection_ORDER_DIRECTION_SELL
+	if side == "buy" {
+		direction = pb.OrderDirection_ORDER_DIRECTION_BUY
+
+		if nanos(price) > s.MaxLotRub*1e9/lot {
+			s.Reason = "lot_limit"
+			return nil
+		}
+
+		var cash int64
+
+		for _, m := range pos.Money {
+			if m.Currency == "rub" {
+				cash = nanos(&pb.Quotation{Units: m.Units, Nano: m.Nano})
+			}
+		}
+
+		if cash/lot < nanos(price) {
+			s.Reason = "insufficient_cash"
+			return nil
+		}
+	}
+
+	id := make([]byte, 16)
+	if _, err := rand.Read(id); err != nil {
+		s.Reason = "id_unavailable"
+		return nil
+	}
+
+	id[6] = id[6]&15 | 64
+	id[8] = id[8]&63 | 128
+	s.RequestID = fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+	s.OrderID = ""
+	s.Pending = true
+	s.Side = side
+	s.Price = fmt.Sprintf("%d.%09d", price.Units, price.Nano)
+	s.Reason = "prepared"
+
+	req := &pb.PostOrderRequest{
+		InstrumentId: s.UID, AccountId: s.Account, OrderId: s.RequestID, Quantity: 1,
+		Price: price, Direction: direction, OrderType: pb.OrderType_ORDER_TYPE_LIMIT,
+	}
+	if side == "sell" {
+		req.TimeInForce = pb.TimeInForceType_TIME_IN_FORCE_FILL_AND_KILL
+	}
+
+	return req
+}
+
+func tradable(status *pb.GetTradingStatusResponse) bool {
+	return status.GetApiTradeAvailableFlag() && status.GetLimitOrderAvailableFlag() &&
+		status.GetTradingStatus() == pb.SecurityTradingStatus_SECURITY_TRADING_STATUS_NORMAL_TRADING
+}
+
+func (b Broker) send(ctx context.Context, s *State, req *pb.PostOrderRequest, now time.Time) {
+	res, err := b.Orders.Post(ctx, req)
+	if err != nil {
+		switch grpcstatus.Code(err) {
+		case codes.InvalidArgument, codes.PermissionDenied, codes.Unauthenticated, codes.FailedPrecondition:
+			s.Pending = false
+			s.Running = false
+
+			s.Reason = "submission_rejected"
+			if s.Long {
+				b.protect(ctx, s)
+			}
+		default:
+			s.Reason = "submission_unknown"
+		}
+
+		return
+	}
+
+	s.OrderID = res.GetOrderId()
+
+	s.Reason = "submitted"
+	if res.GetLotsExecuted() == 1 || s.Side == "sell" {
+		b.reconcile(ctx, s, now)
+
+		if s.Long && !s.Pending {
+			b.protect(ctx, s)
+		}
+	}
+}

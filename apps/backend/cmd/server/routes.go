@@ -14,6 +14,7 @@ import (
 	"aprol/backend/internal/features/candles"
 	"aprol/backend/internal/features/closeaccount"
 	"aprol/backend/internal/features/deposit"
+	"aprol/backend/internal/features/engine"
 	"aprol/backend/internal/features/getinstrument"
 	"aprol/backend/internal/features/health"
 	"aprol/backend/internal/features/listbonds"
@@ -41,6 +42,7 @@ import (
 )
 
 type calls struct {
+	stops             engine.StopCalls
 	orders            orders.Calls
 	listshares        httpapi.RPC[pb.InstrumentsRequest, pb.SharesResponse]
 	listbonds         httpapi.RPC[pb.InstrumentsRequest, pb.BondsResponse]
@@ -80,6 +82,8 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	s := pb.NewSandboxServiceClient(conn)
 
 	var c calls
+
+	c.stops = stopCalls(conn, sandbox)
 
 	c.listshares = i.Shares
 	c.listbonds = i.Bonds
@@ -134,13 +138,17 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	return c
 }
 
-func routes(conn grpc.ClientConnInterface, sandbox bool, store auth.Store) http.Handler {
+func routes(conn grpc.ClientConnInterface, sandbox bool, store auth.Store, bot *engine.Engine) http.Handler {
 	public := http.NewServeMux()
 	health.Register(public)
 	swagger.Register(public)
 	login.Register(public, store)
 
 	protected := brokerRoutes(conn, sandbox)
+	if bot != nil {
+		bot.Register(protected)
+	}
+
 	me.Register(protected)
 	logout.Register(protected, store)
 	public.Handle("/", store.Require(protected))

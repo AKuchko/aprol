@@ -18,9 +18,13 @@ import (
 
 func TestAuthBoundary(t *testing.T) {
 	b := new(fakeBroker)
-	h := routes(b, true, auth.Store{})
+	h := routes(b, true, auth.Store{}, nil)
 
 	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/v1/engine"},
+		{"GET", "/api/v1/engine/events"},
+		{"POST", "/api/v1/engine/start"},
+		{"POST", "/api/v1/engine/stop"},
 		{"GET", "/api/v1/accounts"},
 		{"POST", "/api/v1/orders?accountId=a"},
 		{"GET", "/api/v1/orders?accountId=a"},
@@ -88,7 +92,7 @@ func TestAuthPostgres(t *testing.T) {
 		t.Fatal("second owner accepted")
 	}
 
-	h := routes(new(fakeBroker), true, store)
+	h := routes(new(fakeBroker), true, store, nil)
 	request := func(method, path, body string, c *http.Cookie, want int) *httptest.ResponseRecorder {
 		t.Helper()
 

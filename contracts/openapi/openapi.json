@@ -1398,6 +1398,145 @@
           "Счета и портфель"
         ]
       }
+    },
+    "/api/v1/engine": {
+      "get": {
+        "operationId": "engine",
+        "summary": "Состояние движка",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engine/start": {
+      "post": {
+        "operationId": "engineStart",
+        "summary": "Запустить автоматическую торговлю EMA 9/21",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Запускает выставление лимитных заявок по одному лоту. Состояние сохраняется при перезапуске. В production заявки реальные.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineConfig"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engine/stop": {
+      "post": {
+        "operationId": "engineStop",
+        "summary": "Остановить стратегию, сохранив стоп-лосс у брокера",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Открытая позиция сохраняется. Проверяйте pending и stopStatus."
+      }
+    },
+    "/api/v1/engine/events": {
+      "get": {
+        "operationId": "engineEvents",
+        "summary": "Последние 100 событий движка",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EngineEvent"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3068,6 +3207,196 @@
             ]
           }
         ]
+      },
+      "EngineConfig": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "uid": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxLotRub": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9000000000,
+            "description": "Максимальная стоимость покупки одного лота в рублях без комиссии"
+          },
+          "stopLossBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999,
+            "description": "Фиксированный стоп в базисных пунктах. 150 = 1,5 %. Ноль выбирает ATR."
+          },
+          "stopLossAtrMultiplier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Множитель ATR(14), целое от 1 до 10. По умолчанию 2 при отсутствии фиксированного стопа."
+          }
+        },
+        "required": [
+          "accountId",
+          "uid",
+          "maxLotRub"
+        ],
+        "additionalProperties": false,
+        "not": {
+          "required": [
+            "stopLossBps",
+            "stopLossAtrMultiplier"
+          ],
+          "properties": {
+            "stopLossBps": {
+              "minimum": 1
+            },
+            "stopLossAtrMultiplier": {
+              "minimum": 1
+            }
+          }
+        },
+        "description": "Стоп-лосс у брокера до отмены. При активации выставляется рыночная заявка. Цена исполнения не гарантирована."
+      },
+      "EngineState": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "maxLotRub": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "long": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "candle": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "stopLossBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999,
+            "description": "Фиксированный стоп в базисных пунктах. 150 = 1,5 %. Ноль выбирает ATR."
+          },
+          "stopLossAtrMultiplier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Множитель ATR(14), целое от 1 до 10. По умолчанию 2 при отсутствии фиксированного стопа."
+          },
+          "stopDistanceNano": {
+            "type": "string",
+            "description": "Расстояние стопа в миллиардных долях рубля"
+          },
+          "entryPrice": {
+            "type": "string"
+          },
+          "stopLossPrice": {
+            "type": "string"
+          },
+          "stopTriggered": {
+            "type": "boolean"
+          },
+          "stopOrderId": {
+            "type": "string",
+            "description": "Идентификатор защитной заявки у брокера"
+          },
+          "stopRequestId": {
+            "type": "string",
+            "description": "Ключ идемпотентности стоп-заявки"
+          },
+          "priceStepNano": {
+            "type": "string",
+            "description": "Шаг цены в миллиардных долях рубля"
+          },
+          "stopStatus": {
+            "type": "string",
+            "enum": [
+              "",
+              "required",
+              "active",
+              "unconfirmed",
+              "unknown",
+              "unprotected",
+              "exiting",
+              "triggered"
+            ],
+            "description": "Последний известный статус. Подтверждённой защите соответствует active."
+          }
+        },
+        "required": [
+          "accountId",
+          "uid",
+          "maxLotRub",
+          "running",
+          "long",
+          "pending",
+          "candle",
+          "requestId",
+          "orderId",
+          "side",
+          "reason",
+          "price",
+          "stopLossBps",
+          "stopLossAtrMultiplier",
+          "stopDistanceNano",
+          "entryPrice",
+          "stopLossPrice",
+          "stopTriggered",
+          "stopOrderId",
+          "stopRequestId",
+          "priceStepNano",
+          "stopStatus"
+        ],
+        "additionalProperties": false
+      },
+      "EngineEvent": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/EngineState"
+          }
+        },
+        "required": [
+          "at",
+          "state"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {

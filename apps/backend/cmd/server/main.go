@@ -15,6 +15,7 @@ import (
 
 	"aprol/backend/internal/auth"
 	"aprol/backend/internal/database"
+	"aprol/backend/internal/features/engine"
 	"aprol/backend/internal/tinvest"
 )
 
@@ -90,15 +91,32 @@ func run() error {
 		client = conn
 	}
 
+	c := brokerCalls(client, env != "production")
+
+	bot, err := engine.New(context.Background(), pool, endpoint, engine.Broker{
+		Orders: c.orders, Instrument: c.getinstrument, Positions: c.positions,
+		Status: c.tradingstatus, Candles: c.candles, Stops: c.stops,
+	})
+	if err != nil {
+		return errors.New("engine schema unavailable: run make migrate")
+	}
+
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
-		Handler:           routes(client, env != "production", auth.Store{DB: pool}),
+		Handler:           routes(client, env != "production", auth.Store{DB: pool}, bot),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {
 		return err
+	}
+
+	if client != nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		go bot.Run(ctx)
 	}
 
 	log.Printf("Successfully run: http://%s", listener.Addr())
