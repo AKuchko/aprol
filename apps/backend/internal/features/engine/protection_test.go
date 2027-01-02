@@ -32,7 +32,10 @@ func fakeStops() StopCalls {
 }
 
 func longState() State {
-	return State{Config: Config{Account: "acc", UID: uid}, Long: true, RequestID: "buy-key", StopPrice: "96.500000000"}
+	return State{
+		Position: Position{Lots: 1, Units: 10, LotSize: 10, Basis: 1000e9, Average: 100e9},
+		Config:   Config{Account: "acc", UID: uid}, Long: true, RequestID: "buy-key", StopPrice: "96.500000000",
+	}
 }
 
 func TestStopRetry(t *testing.T) {
@@ -104,6 +107,8 @@ func TestActivationWinsCancellation(t *testing.T) {
 	}
 
 	child.LotsExecuted = 1
+	child.AveragePositionPrice = &pb.MoneyValue{Units: 96}
+	child.ExecutionReportStatus = pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_FILL
 
 	if b.protected(ctx, &s) || s.Long || s.StopID != "" || s.OrderID != id {
 		t.Fatal(s)
@@ -122,7 +127,7 @@ func TestMissingStopBlocksSale(t *testing.T) {
 
 func TestStopStep(t *testing.T) {
 	s := State{Step: 10000000, Side: "buy", Distance: 123456789}
-	s.filled(&pb.OrderState{AveragePositionPrice: &pb.MoneyValue{Units: 100}})
+	s.setEntry(100e9)
 
 	if s.StopPrice != "99.880000000" {
 		t.Fatal(s)

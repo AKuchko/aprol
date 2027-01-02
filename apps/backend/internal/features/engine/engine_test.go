@@ -103,6 +103,8 @@ func TestLimits(t *testing.T) {
 	}
 
 	s.Long = true
+
+	s.Position = Position{Lots: 1, Units: 10, LotSize: 10}
 	if b.decide(t.Context(), &s, now) != nil || s.Reason != "position_mismatch" {
 		t.Fatal(s)
 	}
@@ -247,6 +249,7 @@ func TestCancelAndConfirm(t *testing.T) {
 			RequestID: "key",
 			Side:      "sell",
 			Long:      true,
+			Position:  Position{Lots: 1, Units: 10, LotSize: 10},
 			Candle:    now.Add(-interval),
 		}
 		if running {

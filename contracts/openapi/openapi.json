@@ -3702,6 +3702,18 @@
           },
           "plan": {
             "$ref": "#/components/schemas/EnginePlan"
+          },
+          "position": {
+            "$ref": "#/components/schemas/EnginePosition"
+          },
+          "order": {
+            "$ref": "#/components/schemas/EngineOrder"
+          },
+          "stopOrder": {
+            "$ref": "#/components/schemas/EngineOrder"
+          },
+          "stopChild": {
+            "$ref": "#/components/schemas/EngineOrder"
           }
         },
         "required": [
@@ -3733,7 +3745,11 @@
           "emaSlow",
           "sizing",
           "target",
-          "plan"
+          "plan",
+          "position",
+          "order",
+          "stopOrder",
+          "stopChild"
         ],
         "additionalProperties": false
       },
@@ -3906,6 +3922,190 @@
           "side",
           "binding"
         ]
+      },
+      "EnginePosition": {
+        "type": "object",
+        "properties": {
+          "nominalNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "lots": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "units": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ожидаемое число бумаг"
+          },
+          "lotSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "basisNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "averageNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "openFeesNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "feesNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "realizedNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "Результат закрытой части за вычетом комиссий."
+          },
+          "unrealizedNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "Переоценка остатка с учётом нераспределённых комиссий покупки."
+          },
+          "markNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "markTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Время последней котировки. Нулевая дата означает отсутствие оценки."
+          },
+          "verification": {
+            "type": "string",
+            "description": "Статус сверки с брокером"
+          },
+          "freeUnits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "blockedUnits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observedUnits": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Свободные и заблокированные бумаги у брокера"
+          },
+          "legacyBasis": {
+            "type": "boolean",
+            "description": "Себестоимость восстановлена без исторических комиссий"
+          }
+        },
+        "required": [
+          "nominalNano",
+          "lots",
+          "units",
+          "lotSize",
+          "basisNano",
+          "averageNano",
+          "openFeesNano",
+          "feesNano",
+          "realizedNano",
+          "unrealizedNano",
+          "markNano",
+          "markTime",
+          "verification",
+          "freeUnits",
+          "blockedUnits",
+          "observedUnits",
+          "legacyBasis"
+        ],
+        "description": "Учёт по подтверждённым исполнениям. Денежные поля Nano в миллиардных долях рубля. Для облигаций используется чистая стоимость без НКД."
+      },
+      "EngineOrder": {
+        "type": "object",
+        "properties": {
+          "tradeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aggregate": {
+            "type": "boolean"
+          },
+          "final": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parentStopId": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "requested": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "amountNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "feesNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "initialReserveNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          }
+        },
+        "required": [
+          "aggregate",
+          "final",
+          "key",
+          "id",
+          "parentStopId",
+          "side",
+          "purpose",
+          "requested",
+          "executed",
+          "remaining",
+          "status",
+          "amountNano",
+          "feesNano",
+          "created",
+          "updated",
+          "initialReserveNano"
+        ],
+        "description": "Последний снимок заявки. Пустой key означает отсутствие заявки. remaining — неисполненная часть, в том числе отменённая."
       }
     },
     "securitySchemes": {

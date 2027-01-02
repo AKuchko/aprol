@@ -94,7 +94,7 @@ func run() error {
 	c := brokerCalls(client, env != "production")
 
 	bot, err := engine.New(context.Background(), pool, endpoint, engine.Broker{
-		Bond:   c.bond,
+		Bond: c.bond, Prices: c.prices,
 		Orders: c.orders, Instrument: c.getinstrument, Positions: c.positions,
 		Status: c.tradingstatus, Candles: c.candles, Stops: c.stops,
 	})

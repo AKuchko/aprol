@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,12 @@ type Config struct {
 }
 
 type State struct {
+	Position  Position `json:"position"`
+	Order     Order    `json:"order"`
+	StopOrder Order    `json:"stopOrder"`
+	Child     Order    `json:"stopChild"`
+	writes    *batch
+
 	Target   Target         `json:"target"`
 	Plan     portfolio.Plan `json:"plan"`
 	Asset    string         `json:"asset"`
@@ -61,7 +68,7 @@ func New(ctx context.Context, db *pgxpool.Pool, endpoint string, b Broker) (*Eng
 		return nil, err
 	}
 
-	if _, err = db.Exec(ctx, "SELECT 1 FROM aprol.engine_instances LIMIT 0"); err != nil {
+	if _, err = db.Exec(ctx, "SELECT 1 FROM aprol.engine_fills LIMIT 0"); err != nil {
 		return nil, err
 	}
 
@@ -120,16 +127,25 @@ func (i instance) change(ctx context.Context, create bool, fn func(*State) error
 			return err
 		}
 
+		s.Long = s.Position.Lots > 0
+
 		prev := s
+
+		// A migrated stop can trigger or be canceled on the first poll.
+		if s.StopOrder.Key == "" {
+			s.syncStop()
+		}
+
 		if err := fn(&s); err != nil {
 			return err
 		}
 
+		s.Long = s.Position.Lots > 0
 		if !s.Pending {
 			s.Reserved = 0
 		}
 
-		if prev == s {
+		if reflect.DeepEqual(prev, s) {
 			return nil
 		}
 
@@ -145,6 +161,10 @@ func (i instance) change(ctx context.Context, create bool, fn func(*State) error
 				s.Plan.Limit(0, "capital_unavailable")
 				s.Reason = "capital_unavailable"
 			}
+		}
+
+		if err := i.persist(ctx, tx, prev, &s); err != nil {
+			return err
 		}
 
 		_, err = tx.Exec(ctx, `WITH updated AS (
@@ -174,7 +194,9 @@ func (i instance) reserve(ctx context.Context, tx pgx.Tx, amount int64) (bool, e
 	err = tx.QueryRow(ctx, `SELECT
  coalesce(sum((state->>'reservedNano')::numeric) FILTER (WHERE buying),0),
  coalesce(bool_or((buying AND coalesce((state->>'reservedNano')::numeric,0)<=0)
- OR (state @> '{"long":true}' AND state->>'stopStatus' IS DISTINCT FROM 'active')),false)
+ OR (state @> '{"long":true}' AND (state->>'stopStatus' IS DISTINCT FROM 'active'
+ OR state->'position'->>'verification' IS DISTINCT FROM 'matched'))
+ OR state->'position'->>'verification' IN ('mismatch','legacy','lot_changed')),false)
  FROM (SELECT state,state @> '{"pending":true,"side":"buy"}' AS buying
  FROM aprol.engine_instances WHERE endpoint=$1 AND account_id=$2) AS positions`,
 		i.endpoint, i.Account).Scan(&reserved, &blocked)

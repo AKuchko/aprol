@@ -3,8 +3,6 @@ package engine
 import (
 	"testing"
 	"time"
-
-	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
 )
 
 func TestStopDistance(t *testing.T) {
@@ -15,8 +13,7 @@ func TestStopDistance(t *testing.T) {
 		t.Fatal(s)
 	}
 
-	fill := &pb.OrderState{AveragePositionPrice: &pb.MoneyValue{Units: 100}}
-	s.filled(fill)
+	s.setEntry(100e9)
 
 	if s.StopPrice != "96.000000000" {
 		t.Fatal(s)
@@ -27,14 +24,14 @@ func TestStopDistance(t *testing.T) {
 		t.Fatal(s)
 	}
 
-	s.filled(fill)
+	s.setEntry(100e9)
 
 	if s.StopPrice != "98.500000000" {
 		t.Fatal(s)
 	}
 
 	s.Side = "sell"
-	s.filled(fill)
+	s.afterFill()
 
 	if s.Long || s.StopPrice != "" {
 		t.Fatal(s)

@@ -18,6 +18,7 @@ import (
 )
 
 type Broker struct {
+	Prices     httpapi.RPC[pb.GetLastPricesRequest, pb.GetLastPricesResponse]
 	Bond       httpapi.RPC[pb.InstrumentRequest, pb.BondResponse]
 	Stops      StopCalls
 	Orders     orders.Calls
@@ -54,17 +55,10 @@ func (e instance) tick(parent context.Context, now time.Time) error {
 	var req *pb.PostOrderRequest
 
 	state, err := e.change(dbctx, false, func(s *State) error {
-		if s.Pending {
-			e.broker.reconcile(ctx, s, now)
+		ready := e.broker.refresh(ctx, s, now)
+		e.broker.mark(ctx, s)
 
-			if s.Long && !s.Pending && s.StopID == "" {
-				e.broker.protect(ctx, s)
-			}
-
-			return nil
-		}
-
-		if s.Long && !e.broker.protected(ctx, s) {
+		if !ready {
 			return nil
 		}
 
@@ -98,7 +92,7 @@ func (e instance) dispatch(dbctx context.Context, req *pb.PostOrderRequest, now 
 			return nil
 		}
 
-		if s.Long && !e.broker.release(ctx, s) {
+		if s.Side == "sell" && !e.broker.release(ctx, s) {
 			s.Pending = false
 			return nil
 		}
@@ -133,32 +127,49 @@ func (b Broker) reconcile(ctx context.Context, s *State, now time.Time) {
 		return
 	}
 
-	s.OrderID = res.OrderId
 	b.settle(ctx, s, now, req, res)
 }
 
 func (b Broker) settle(ctx context.Context, s *State, now time.Time, req *pb.GetOrderStateRequest, res *pb.OrderState) {
-	switch res.ExecutionReportStatus {
-	case pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_FILL,
-		pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_CANCELLED,
-		pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_REJECTED:
-		s.Pending = false
+	if s.Order.Key == "" {
+		// Only pre-migration requests lack an order snapshot. They always requested one lot.
+		s.beginOrder(1)
+		s.Order.ID = s.OrderID
+	}
 
-		s.Reason = res.ExecutionReportStatus.String()
-		if res.LotsExecuted == 1 {
-			s.filled(res)
-		}
-	default:
-		if !s.Running || now.Sub(s.Candle) >= 2*interval {
-			_, err := b.Orders.Cancel(
-				ctx,
-				&pb.CancelOrderRequest{AccountId: s.Account, OrderId: req.OrderId, OrderIdType: req.OrderIdType},
-			)
-			if err != nil {
-				s.Reason = "cancel_failed"
-			} else {
-				s.Reason = "cancel_requested"
-			}
+	previous := s.Order.Executed
+
+	if err := s.account(&s.Order, res, now); err != nil {
+		s.Reason = "order_mismatch"
+		return
+	}
+
+	s.OrderID = s.Order.ID
+	s.Pending = !s.Order.Final
+
+	s.Reason = s.Order.Status
+	if s.Order.Executed > previous {
+		s.afterFill()
+	}
+
+	if !s.Pending {
+		s.Reserved = 0
+		return
+	}
+
+	if s.Side == "buy" {
+		s.Reserved = share(s.Order.InitialReserve, s.Order.Remaining, s.Order.Requested)
+	}
+
+	if !s.Running || now.Sub(s.Candle) >= 2*interval {
+		_, err := b.Orders.Cancel(
+			ctx,
+			&pb.CancelOrderRequest{AccountId: s.Account, OrderId: req.OrderId, OrderIdType: req.OrderIdType},
+		)
+		if err != nil {
+			s.Reason = "cancel_failed"
+		} else {
+			s.Reason = "cancel_requested"
 		}
 	}
 }
@@ -216,7 +227,7 @@ func (b Broker) decide(ctx context.Context, s *State, now time.Time) *pb.PostOrd
 		return nil
 	}
 
-	if !matches(pos, s, lot) {
+	if !b.configureLot(ctx, s, lot) || !s.verify(pos) {
 		s.Reason = "position_mismatch"
 		return nil
 	}
@@ -291,22 +302,6 @@ func (b Broker) entryProtected(ctx context.Context, s *State, data []*pb.Histori
 	return b.canProtect(ctx, s)
 }
 
-func matches(pos *pb.PositionsResponse, s *State, lot int64) bool {
-	var balance int64
-
-	for _, p := range pos.Securities {
-		if p.InstrumentUid == s.UID {
-			if p.Blocked != 0 || p.ExchangeBlocked {
-				return false
-			}
-
-			balance += p.Balance
-		}
-	}
-
-	return s.Long && balance == lot || !s.Long && balance == 0
-}
-
 func prepare(s *State, quote orderQuote, lot int64) *pb.PostOrderRequest {
 	price := quote.price
 
@@ -336,6 +331,7 @@ func prepare(s *State, quote orderQuote, lot int64) *pb.PostOrderRequest {
 	s.Side = side
 	s.Price = fmt.Sprintf("%d.%09d", price.Units, price.Nano)
 	s.Reason = "prepared"
+	s.beginOrder(s.Plan.Allowed)
 
 	req := &pb.PostOrderRequest{
 		InstrumentId: s.UID, AccountId: s.Account, OrderId: s.RequestID, Quantity: s.Plan.Allowed,
@@ -379,7 +375,7 @@ func (b Broker) send(ctx context.Context, s *State, req *pb.PostOrderRequest, no
 	s.OrderID = res.GetOrderId()
 
 	s.Reason = "submitted"
-	if res.GetLotsExecuted() == 1 || s.Side == "sell" {
+	if res.GetLotsExecuted() > 0 || s.Side == "sell" {
 		b.reconcile(ctx, s, now)
 
 		if s.Long && !s.Pending {

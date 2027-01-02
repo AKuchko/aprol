@@ -76,6 +76,7 @@ func TestExecutionGuard(t *testing.T) {
 	}
 
 	s.Long = true
+	s.Position = Position{Lots: 1, Units: 10, LotSize: 10}
 	s.Candle = time.Time{}
 
 	b.Positions = reply[pb.PositionsRequest](&pb.PositionsResponse{

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"math/big"
+	"time"
 
 	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
 
@@ -25,6 +26,11 @@ const (
 )
 
 func (s *State) clearStop() {
+	if s.StopOrder.Key != "" && !s.StopOrder.Final {
+		s.StopOrder.Final = true
+		s.StopOrder.Status = "canceled"
+	}
+
 	s.StopID = ""
 	s.StopKey = ""
 	s.StopStatus = ""
@@ -74,6 +80,10 @@ func (b Broker) canProtect(ctx context.Context, s *State) bool {
 }
 
 func (b Broker) protect(ctx context.Context, s *State) {
+	if s.Position.Lots <= 0 {
+		return
+	}
+
 	if s.StopKey == "" {
 		s.StopKey = stopKey(s.RequestID)
 	}
@@ -87,7 +97,7 @@ func (b Broker) protect(ctx context.Context, s *State) {
 	}
 
 	req := &pb.PostStopOrderRequest{
-		AccountId: s.Account, InstrumentId: s.UID, Quantity: 1, OrderId: s.StopKey,
+		AccountId: s.Account, InstrumentId: s.UID, Quantity: s.Position.Lots, OrderId: s.StopKey,
 		StopPrice: price, Direction: pb.StopOrderDirection_STOP_ORDER_DIRECTION_SELL,
 		StopOrderType:     pb.StopOrderType_STOP_ORDER_TYPE_STOP_LOSS,
 		ExpirationType:    pb.StopOrderExpirationType_STOP_ORDER_EXPIRATION_TYPE_GOOD_TILL_CANCEL,
@@ -169,59 +179,65 @@ func (b Broker) replace(ctx context.Context, s *State) {
 }
 
 func (b Broker) ownsLot(ctx context.Context, s *State) bool {
-	info, err := b.Instrument(ctx, &pb.InstrumentRequest{Id: s.UID, IdType: pb.InstrumentIdType_INSTRUMENT_ID_TYPE_UID})
-	if err != nil || info.GetInstrument().GetLot() <= 0 {
-		s.Reason = "instrument_unavailable"
-		return false
-	}
-
-	pos, err := b.Positions(ctx, &pb.PositionsRequest{AccountId: s.Account})
-	if err != nil || pos == nil || pos.LimitsLoadingInProgress || !matches(pos, s, int64(info.Instrument.Lot)) {
-		s.Reason = "position_mismatch"
-		return false
-	}
-
-	return true
+	return b.audit(ctx, s)
 }
 
 func (b Broker) triggered(ctx context.Context, s *State, o *pb.StopOrder) {
 	s.Triggered = true
 	s.StopStatus = "triggered"
-
 	s.Reason = "stop_awaiting_fill"
-	if o.GetExchangeOrderId() == "" {
-		pos, err := b.Positions(ctx, &pb.PositionsRequest{AccountId: s.Account})
-		if err == nil && pos != nil && !pos.LimitsLoadingInProgress && matches(pos, &State{Config: s.Config}, 1) {
-			s.Side = "sell"
-			s.filled(nil)
-			s.Reason = "stop_closed"
-		}
 
+	id := o.GetExchangeOrderId()
+	if id == "" {
+		b.audit(ctx, s)
 		return
 	}
 
-	q := &pb.GetOrderStateRequest{
-		AccountId: s.Account, OrderId: o.GetExchangeOrderId(),
-		OrderIdType: pb.OrderIdType_ORDER_ID_TYPE_EXCHANGE.Enum(),
+	if s.Child.Parent != s.StopID {
+		s.Child = newOrder("child:"+id, "sell", "stop_exit", s.Position.Lots)
+		s.Child.Parent = s.StopID
+		s.Child.ID = id
 	}
 
-	child, err := b.Orders.State(ctx, q)
+	if s.Child.ID != id {
+		s.Reason = "order_mismatch"
+		return
+	}
+
+	req := &pb.GetOrderStateRequest{
+		AccountId: s.Account, OrderId: id,
+		OrderIdType: pb.OrderIdType_ORDER_ID_TYPE_EXCHANGE.Enum(),
+	}
+	if s.Asset == "bond" {
+		req.PriceType = pb.PriceType_PRICE_TYPE_POINT
+	}
+
+	child, err := b.Orders.State(ctx, req)
 	if err != nil || child == nil {
 		return
 	}
 
-	if child.LotsExecuted == 1 {
+	if child.InstrumentUid != "" && child.InstrumentUid != s.UID ||
+		s.account(&s.Child, child, time.Now().UTC()) != nil {
+		s.Reason = "order_mismatch"
+		return
+	}
+
+	s.StopOrder.Executed = s.Child.Executed
+
+	s.StopOrder.Remaining = s.Child.Remaining
+	if !s.Long {
 		s.Side = "sell"
-		s.OrderID = q.OrderId
-		s.filled(child)
+		s.OrderID = id
+		s.StopOrder.Final = true
+		s.StopOrder.Status = "executed"
+		s.afterFill()
 		s.Reason = "stop_filled"
 
 		return
 	}
 
-	switch child.ExecutionReportStatus {
-	case pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_REJECTED,
-		pb.OrderExecutionReportStatus_EXECUTION_REPORT_STATUS_CANCELLED:
+	if s.Child.Final {
 		b.replace(ctx, s)
 	}
 }

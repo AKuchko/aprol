@@ -60,8 +60,7 @@ func (s *State) distance(data []*pb.HistoricCandle, price int64) bool {
 
 func money(n int64) string { return fmt.Sprintf("%d.%09d", n/1e9, n%1e9) }
 
-func (s *State) filled(res *pb.OrderState) {
-	s.Long = s.Side == "buy"
+func (s *State) afterFill() {
 	if !s.Long {
 		s.clearStop()
 		s.Triggered = false
@@ -72,16 +71,15 @@ func (s *State) filled(res *pb.OrderState) {
 		return
 	}
 
-	p := res.GetAveragePositionPrice()
-
-	entry := nanos(&pb.Quotation{Units: p.GetUnits(), Nano: p.GetNano()})
-	if entry == 0 {
-		s.Pending = true
-		s.Reason = "entry_price_unavailable"
-
-		return
+	entry := s.Position.Average
+	if s.Asset == "bond" && s.Position.Nominal > 0 {
+		entry = share(entry, 100e9, s.Position.Nominal)
 	}
 
+	s.setEntry(entry)
+}
+
+func (s *State) setEntry(entry int64) {
 	s.EntryPrice = money(entry)
 	if s.StopBPS > 0 {
 		s.Distance = risk.FixedDistance(entry, s.StopBPS)

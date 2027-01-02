@@ -48,11 +48,7 @@ func (e *Engine) target(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *State) heldLots() int64 {
-	if s.Long {
-		return 1
-	}
-
-	return 0
+	return s.Position.Lots
 }
 
 func (s *State) goal(signal string) int64 {
