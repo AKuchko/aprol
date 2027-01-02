@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Open allows running the market API without PostgreSQL until local DB setup.
+// Open returns nil when PostgreSQL has not been configured.
 func Open(ctx context.Context) (*pgxpool.Pool, error) {
 	if os.Getenv("PGPASSWORD") == "" && os.Getenv("APROL_DB_ENABLED") != "true" {
 		return nil, nil

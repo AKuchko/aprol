@@ -13,6 +13,7 @@ import (
 	"github.com/joho/godotenv"
 	"google.golang.org/grpc"
 
+	"aprol/backend/internal/auth"
 	"aprol/backend/internal/database"
 	"aprol/backend/internal/tinvest"
 )
@@ -41,11 +42,16 @@ func run() error {
 		return err
 	}
 
-	if pool != nil {
-		defer pool.Close()
-
-		log.Print("PostgreSQL connected")
+	if pool == nil {
+		return errors.New("authentication requires PostgreSQL: run make db-up and make migrate")
 	}
+	defer pool.Close()
+
+	if _, err := pool.Exec(context.Background(), "SELECT 1 FROM aprol.users, aprol.sessions LIMIT 0"); err != nil {
+		return errors.New("authentication schema unavailable: run make migrate")
+	}
+
+	log.Print("PostgreSQL connected")
 
 	env := os.Getenv("T_INVEST_ENV")
 	endpoint := "sandbox-invest-public-api.tbank.ru:443"
@@ -86,7 +92,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
-		Handler:           routes(client, env != "production"),
+		Handler:           routes(client, env != "production", auth.Store{DB: pool}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

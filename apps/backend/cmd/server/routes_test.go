@@ -10,6 +10,8 @@ import (
 
 	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
 	"google.golang.org/grpc"
+
+	"aprol/backend/internal/auth"
 )
 
 type fakeBroker struct {
@@ -63,7 +65,7 @@ func TestSandboxRoutes(t *testing.T) {
 
 			r := httptest.NewRequest(tc.method, "/api/v1/"+tc.path, strings.NewReader(body))
 			w := httptest.NewRecorder()
-			routes(b, true).ServeHTTP(w, r)
+			brokerRoutes(b, true).ServeHTTP(w, r)
 
 			if w.Code != 200 || !strings.HasSuffix(b.method, "/"+tc.rpc) || !json.Valid(w.Body.Bytes()) {
 				t.Fatalf("%s %d %s", b.method, w.Code, w.Body)
@@ -99,7 +101,10 @@ func TestInvalidRequests(t *testing.T) {
 	} {
 		b := new(fakeBroker)
 		w := httptest.NewRecorder()
-		routes(b, true).ServeHTTP(w, httptest.NewRequest(tc.method, "/api/v1/"+tc.path, strings.NewReader(tc.body)))
+		brokerRoutes(
+			b,
+			true,
+		).ServeHTTP(w, httptest.NewRequest(tc.method, "/api/v1/"+tc.path, strings.NewReader(tc.body)))
 
 		if w.Code != 400 || b.method != "" || !json.Valid(w.Body.Bytes()) {
 			t.Errorf("%s %d %s", tc.path, w.Code, w.Body)
@@ -109,7 +114,7 @@ func TestInvalidRequests(t *testing.T) {
 
 func TestProduction(t *testing.T) {
 	b := new(fakeBroker)
-	h := routes(b, false)
+	h := brokerRoutes(b, false)
 
 	for _, path := range []string{"accounts", "accounts/1/deposit", "accounts/1"} {
 		w := httptest.NewRecorder()
@@ -135,7 +140,7 @@ func TestProduction(t *testing.T) {
 }
 
 func TestSwaggerWithoutToken(t *testing.T) {
-	h := routes(nil, true)
+	h := routes(nil, true, auth.Store{})
 
 	for _, tc := range []struct{ path, mime string }{
 		{"/swagger/", "text/html"},

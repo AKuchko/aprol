@@ -1,0 +1,35 @@
+.login, .session-bar {
+  display: flex;
+  gap: 1.25rem;
+  color: #14283e;
+  background: #fff;
+  border: 1px solid #d5dfe9;
+  border-radius: 1rem;
+  padding: clamp(1rem, 5vw, 2.5rem);
+  color-scheme: light;
+}
+
+.login {
+  max-width: 22rem;
+  margin: 10vh auto;
+  flex-direction: column;
+  box-shadow: 0 12px 40px #1834560d;
+}
+
+.login strong { letter-spacing: .16em; color: #146453; font-size: .85rem; }
+.login h1 { font-size: 1.6rem; margin: 0; }
+.login label { display: grid; gap: .45rem; font-size: .93rem; }
+.login input { min-width: 0; padding: .8rem; border: 1px solid #94a7ba; border-radius: .5rem; font: inherit; }
+.session-bar { justify-content: flex-end; align-items: center; padding: 1rem; flex-wrap: wrap; }
+:is(.login, .session-bar) button {
+  background: #106451;
+  color: white;
+  padding: .8rem 1.5rem;
+  border-radius: .5rem;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+:is(.login, .session-bar) button:disabled { opacity: .7; cursor: wait; }
+:is(.login, .session-bar) :focus-visible { outline: 3px solid #2972bd; outline-offset: 3px; }
+:is(.login, .session-bar) [role=alert] { color: #a42525; }
