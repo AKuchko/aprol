@@ -5,6 +5,8 @@ import (
 	"math/big"
 
 	pb "github.com/russianinvestments/invest-api-go-sdk/proto"
+
+	"aprol/backend/internal/risk"
 )
 
 func (c *Config) validStop() bool {
@@ -19,49 +21,15 @@ func (c *Config) validStop() bool {
 	return c.Multiplier >= 1 && c.Multiplier <= 10
 }
 
-// Wilder ATR: seed with 14 true ranges, each using the previous completed close.
 func atr14(data []*pb.HistoricCandle) *big.Rat {
-	var (
-		prev  int64
-		count int
-	)
-
-	atr := new(big.Rat)
-
+	bars := make([]risk.Bar, 0, len(data))
 	for _, c := range data {
-		if !c.GetIsComplete() {
-			continue
+		if c.GetIsComplete() {
+			bars = append(bars, risk.Bar{High: nanos(c.High), Low: nanos(c.Low), Close: nanos(c.Close)})
 		}
-
-		high, low, closePrice := nanos(c.High), nanos(c.Low), nanos(c.Close)
-		if low == 0 || low > closePrice || closePrice > high {
-			return nil
-		}
-
-		if prev != 0 {
-			tr := big.NewRat(max(high, prev)-min(low, prev), 1)
-
-			count++
-			if count <= 14 {
-				atr.Add(atr, tr)
-
-				if count == 14 {
-					atr.Quo(atr, big.NewRat(14, 1))
-				}
-			} else {
-				atr.Mul(atr, big.NewRat(13, 1))
-				atr.Add(atr, tr).Quo(atr, big.NewRat(14, 1))
-			}
-		}
-
-		prev = closePrice
 	}
 
-	if count < 14 || atr.Sign() == 0 {
-		return nil
-	}
-
-	return atr
+	return risk.ATR14(bars)
 }
 
 func (s *State) distance(data []*pb.HistoricCandle, price int64) bool {
@@ -116,17 +84,11 @@ func (s *State) filled(res *pb.OrderState) {
 
 	s.EntryPrice = money(entry)
 	if s.StopBPS > 0 {
-		s.Distance = entry/10000*s.StopBPS + entry%10000*s.StopBPS/10000
+		s.Distance = risk.FixedDistance(entry, s.StopBPS)
 	}
 
 	step := max(1, s.Step)
-	level := max(1, entry-s.Distance)
-
-	level = (level-1)/step*step + step
-	if level >= entry {
-		level = (entry - 1) / step * step
-	}
-
+	level := risk.StopLevel(entry, min(s.Distance, entry-1), step)
 	s.StopPrice = money(level)
 	s.StopStatus = "required"
 }

@@ -17,6 +17,7 @@ import (
 )
 
 type Broker struct {
+	Bond       httpapi.RPC[pb.InstrumentRequest, pb.BondResponse]
 	Stops      StopCalls
 	Orders     orders.Calls
 	Instrument httpapi.RPC[pb.InstrumentRequest, pb.InstrumentResponse]
@@ -30,7 +31,7 @@ func (e *Engine) Run(ctx context.Context) {
 	defer ticker.Stop()
 
 	for {
-		if err := e.tick(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
+		if err := e.cycle(ctx); err != nil && ctx.Err() == nil {
 			log.Print("engine: failed to persist cycle")
 		}
 
@@ -42,7 +43,7 @@ func (e *Engine) Run(ctx context.Context) {
 	}
 }
 
-func (e *Engine) tick(parent context.Context, now time.Time) error {
+func (e instance) tick(parent context.Context, now time.Time) error {
 	dbctx, done := context.WithTimeout(parent, 14*time.Second)
 	defer done()
 
@@ -51,7 +52,7 @@ func (e *Engine) tick(parent context.Context, now time.Time) error {
 
 	var req *pb.PostOrderRequest
 
-	_, err := e.change(dbctx, func(s *State) error {
+	state, err := e.change(dbctx, false, func(s *State) error {
 		if s.Pending {
 			e.broker.reconcile(ctx, s, now)
 
@@ -66,13 +67,13 @@ func (e *Engine) tick(parent context.Context, now time.Time) error {
 			return nil
 		}
 
-		if s.Running {
+		if s.Running && !now.Before(s.Candle.Add(2*interval)) {
 			req = e.broker.decide(ctx, s, now)
 		}
 
 		return nil
 	})
-	if err != nil || req == nil {
+	if err != nil || req == nil || !state.Pending {
 		return err
 	}
 
@@ -80,13 +81,13 @@ func (e *Engine) tick(parent context.Context, now time.Time) error {
 }
 
 // The request ID is durable before dispatch. Never repost after an ambiguous response.
-func (e *Engine) dispatch(dbctx context.Context, req *pb.PostOrderRequest, now time.Time) error {
+func (e instance) dispatch(dbctx context.Context, req *pb.PostOrderRequest, now time.Time) error {
 	deadline, _ := dbctx.Deadline()
 
 	ctx, cancel := context.WithDeadline(dbctx, deadline.Add(-time.Second))
 	defer cancel()
 
-	_, err := e.change(dbctx, func(s *State) error {
+	_, err := e.change(dbctx, false, func(s *State) error {
 		if !s.Pending || s.RequestID != req.OrderId {
 			return nil
 		}
@@ -113,6 +114,10 @@ func (b Broker) reconcile(ctx context.Context, s *State, now time.Time) {
 	req := &pb.GetOrderStateRequest{
 		AccountId: s.Account, OrderId: s.RequestID,
 		OrderIdType: pb.OrderIdType_ORDER_ID_TYPE_REQUEST.Enum(),
+	}
+
+	if s.Asset == "bond" {
+		req.PriceType = pb.PriceType_PRICE_TYPE_POINT
 	}
 
 	res, err := b.Orders.State(ctx, req)
@@ -174,7 +179,7 @@ func (b Broker) ready(ctx context.Context, s *State) (int64, string) {
 
 	i := data.GetInstrument()
 	if i == nil || i.Uid != s.UID || i.Currency != "rub" || i.Lot <= 0 ||
-		i.InstrumentKind != pb.InstrumentType_INSTRUMENT_TYPE_SHARE {
+		!s.setAsset(i.InstrumentKind) {
 		return 0, "unsupported_instrument"
 	}
 
@@ -234,7 +239,7 @@ func (b Broker) strategy(
 		return nil
 	}
 
-	candle, side := signal(data.GetCandles(), now)
+	candle, side := signal(data.GetCandles(), now, s.Periods)
 	if candle == nil {
 		s.Reason = side
 		return nil
@@ -255,7 +260,18 @@ func (b Broker) strategy(
 		return nil
 	}
 
-	return prepare(s, side, candle.Close, lot, pos)
+	if side == "hold" || s.Long == (side == "buy") {
+		s.Reason = "hold"
+		return nil
+	}
+
+	quote, err := b.quote(ctx, s, candle.Close)
+	if err != nil {
+		s.Reason = "price_unavailable"
+		return nil
+	}
+
+	return prepare(s, side, quote, lot, pos)
 }
 
 func matches(pos *pb.PositionsResponse, s *State, lot int64) bool {
@@ -274,33 +290,24 @@ func matches(pos *pb.PositionsResponse, s *State, lot int64) bool {
 	return s.Long && balance == lot || !s.Long && balance == 0
 }
 
-func prepare(s *State, side string, price *pb.Quotation, lot int64, pos *pb.PositionsResponse) *pb.PostOrderRequest {
-	s.Reason = "hold"
-	if side == "hold" || s.Long == (side == "buy") {
-		return nil
-	}
+func prepare(s *State, side string, quote orderQuote, lot int64, pos *pb.PositionsResponse) *pb.PostOrderRequest {
+	price := quote.price
 
 	direction := pb.OrderDirection_ORDER_DIRECTION_SELL
 	if side == "buy" {
 		direction = pb.OrderDirection_ORDER_DIRECTION_BUY
 
-		if nanos(price) > s.MaxLotRub*1e9/lot {
+		if quote.cost > s.MaxLotRub*1e9/lot {
 			s.Reason = "lot_limit"
 			return nil
 		}
 
-		var cash int64
-
-		for _, m := range pos.Money {
-			if m.Currency == "rub" {
-				cash = nanos(&pb.Quotation{Units: m.Units, Nano: m.Nano})
-			}
-		}
-
-		if cash/lot < nanos(price) {
+		if available(pos)/lot < quote.cost {
 			s.Reason = "insufficient_cash"
 			return nil
 		}
+
+		s.Reserved = quote.cost * lot
 	}
 
 	id := make([]byte, 16)
@@ -322,6 +329,10 @@ func prepare(s *State, side string, price *pb.Quotation, lot int64, pos *pb.Posi
 		InstrumentId: s.UID, AccountId: s.Account, OrderId: s.RequestID, Quantity: 1,
 		Price: price, Direction: direction, OrderType: pb.OrderType_ORDER_TYPE_LIMIT,
 	}
+	if s.Asset == "bond" {
+		req.PriceType = pb.PriceType_PRICE_TYPE_CURRENCY
+	}
+
 	if side == "sell" {
 		req.TimeInForce = pb.TimeInForceType_TIME_IN_FORCE_FILL_AND_KILL
 	}

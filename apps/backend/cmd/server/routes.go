@@ -42,6 +42,7 @@ import (
 )
 
 type calls struct {
+	bond              httpapi.RPC[pb.InstrumentRequest, pb.BondResponse]
 	stops             engine.StopCalls
 	orders            orders.Calls
 	listshares        httpapi.RPC[pb.InstrumentsRequest, pb.SharesResponse]
@@ -91,6 +92,7 @@ func brokerCalls(conn grpc.ClientConnInterface, sandbox bool) calls {
 	c.listfutures = i.Futures
 	c.listcurrencies = i.Currencies
 	c.getinstrument = i.GetInstrumentBy
+	c.bond = i.BondBy
 	c.searchinstruments = i.FindInstrument
 
 	c.candles = m.GetCandles
