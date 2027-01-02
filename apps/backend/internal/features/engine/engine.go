@@ -18,6 +18,7 @@ import (
 )
 
 type Broker struct {
+	Portfolio  httpapi.RPC[pb.PortfolioRequest, pb.PortfolioResponse]
 	Prices     httpapi.RPC[pb.GetLastPricesRequest, pb.GetLastPricesResponse]
 	Bond       httpapi.RPC[pb.InstrumentRequest, pb.BondResponse]
 	Stops      StopCalls
@@ -54,8 +55,13 @@ func (e instance) tick(parent context.Context, now time.Time) error {
 
 	var req *pb.PostOrderRequest
 
-	state, err := e.change(dbctx, false, func(s *State) error {
+	state, err := e.trading(dbctx, now, func(s *State, a *capital) error {
+		if s.Pending && s.Side == "buy" && a.locked() {
+			s.cancelEntry = true
+		}
+
 		ready := e.broker.refresh(ctx, s, now)
+		s.cancelEntry = false
 		e.broker.mark(ctx, s)
 
 		if !ready {
@@ -63,7 +69,7 @@ func (e instance) tick(parent context.Context, now time.Time) error {
 		}
 
 		if s.Running && !now.Before(s.Candle.Add(2*interval)) {
-			req = e.broker.decide(ctx, s, now)
+			req = e.broker.decide(ctx, s, now, a)
 		}
 
 		return nil
@@ -82,12 +88,17 @@ func (e instance) dispatch(dbctx context.Context, req *pb.PostOrderRequest, now 
 	ctx, cancel := context.WithDeadline(dbctx, deadline.Add(-time.Second))
 	defer cancel()
 
-	_, err := e.change(dbctx, false, func(s *State) error {
+	_, err := e.trading(dbctx, now, func(s *State, a *capital) error {
 		if !s.Pending || s.RequestID != req.OrderId {
 			return nil
 		}
 
 		if !s.Running || time.Until(deadline) < 4*time.Second {
+			s.Pending = false
+			return nil
+		}
+
+		if s.Side == "buy" && !a.confirm(ctx, s, req) {
 			s.Pending = false
 			return nil
 		}
@@ -154,14 +165,17 @@ func (b Broker) settle(ctx context.Context, s *State, now time.Time, req *pb.Get
 
 	if !s.Pending {
 		s.Reserved = 0
+		s.ReservedRisk = 0
+
 		return
 	}
 
 	if s.Side == "buy" {
-		s.Reserved = share(s.Order.InitialReserve, s.Order.Remaining, s.Order.Requested)
+		s.Reserved = ceilRatio(s.Order.InitialReserve, s.Order.Remaining, s.Order.Requested)
+		s.ReservedRisk = ceilRatio(s.Order.InitialRisk, s.Order.Remaining, s.Order.Requested)
 	}
 
-	if !s.Running || now.Sub(s.Candle) >= 2*interval {
+	if !s.Running || s.cancelEntry || now.Sub(s.Candle) >= 2*interval {
 		_, err := b.Orders.Cancel(
 			ctx,
 			&pb.CancelOrderRequest{AccountId: s.Account, OrderId: req.OrderId, OrderIdType: req.OrderIdType},
@@ -214,7 +228,7 @@ func (b Broker) ready(ctx context.Context, s *State) (int64, string) {
 	return int64(i.Lot), ""
 }
 
-func (b Broker) decide(ctx context.Context, s *State, now time.Time) *pb.PostOrderRequest {
+func (b Broker) decide(ctx context.Context, s *State, now time.Time, a *capital) *pb.PostOrderRequest {
 	lot, reason := b.ready(ctx, s)
 	if reason != "" {
 		s.Reason = reason
@@ -232,14 +246,14 @@ func (b Broker) decide(ctx context.Context, s *State, now time.Time) *pb.PostOrd
 		return nil
 	}
 
-	return b.strategy(ctx, s, now, lot, pos)
+	return b.strategy(ctx, s, now, a, pos)
 }
 
 func (b Broker) strategy(
 	ctx context.Context,
 	s *State,
 	now time.Time,
-	lot int64,
+	a *capital,
 	pos *pb.PositionsResponse,
 ) *pb.PostOrderRequest {
 	data, err := b.Candles(ctx, &pb.GetCandlesRequest{
@@ -279,30 +293,20 @@ func (b Broker) strategy(
 		return nil
 	}
 
-	s.Plan = s.plan(target, quote, lot, available(pos))
+	if target > s.heldLots() {
+		return b.entry(ctx, s, a, target, quote, data.GetCandles(), candle.Close, pos)
+	}
+
+	s.Plan = s.plan(target, quote, s.Position.LotSize, available(pos))
 	if s.Plan.Allowed == 0 {
 		s.Reason = s.Plan.Binding
 		return nil
 	}
 
-	if s.Plan.Side == "buy" && !b.entryProtected(ctx, s, data.GetCandles(), candle.Close) {
-		s.Plan.Limit(0, s.Reason)
-		return nil
-	}
-
-	return prepare(s, quote, lot)
+	return prepare(s, quote)
 }
 
-func (b Broker) entryProtected(ctx context.Context, s *State, data []*pb.HistoricCandle, price *pb.Quotation) bool {
-	if !s.distance(data, nanos(price)) {
-		s.Reason = "stop_unavailable"
-		return false
-	}
-
-	return b.canProtect(ctx, s)
-}
-
-func prepare(s *State, quote orderQuote, lot int64) *pb.PostOrderRequest {
+func prepare(s *State, quote orderQuote) *pb.PostOrderRequest {
 	price := quote.price
 
 	side := s.Plan.Side
@@ -314,7 +318,11 @@ func prepare(s *State, quote orderQuote, lot int64) *pb.PostOrderRequest {
 	direction := pb.OrderDirection_ORDER_DIRECTION_SELL
 	if side == "buy" {
 		direction = pb.OrderDirection_ORDER_DIRECTION_BUY
-		s.Reserved = quote.cost * lot * s.Plan.Allowed
+
+		if s.Reserved <= 0 || s.ReservedRisk <= 0 {
+			s.Reason = "missing_reservation"
+			return nil
+		}
 	}
 
 	id := make([]byte, 16)

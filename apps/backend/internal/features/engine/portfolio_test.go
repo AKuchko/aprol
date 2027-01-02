@@ -41,7 +41,9 @@ func TestBondPrices(t *testing.T) {
 
 	s.Plan = s.plan(1, quote, 1, available(pos))
 
-	req := prepare(&s, quote, 1)
+	s.Reserved, s.ReservedRisk = quote.cost, 1
+
+	req := prepare(&s, quote)
 	if req.GetPriceType() != pb.PriceType_PRICE_TYPE_CURRENCY || s.Reserved != quote.cost {
 		t.Fatal(req, s)
 	}
@@ -140,6 +142,7 @@ func verifyPortfolio(t *testing.T, e *Engine) {
 		t.Fatal(states)
 	}
 
+	verifyReservations(t, states)
 	request(t, e, "a/"+uid+"/stop", "", 200)
 
 	other, err := e.instance(key{"b", uid}).read(ctx)
@@ -195,5 +198,15 @@ func TestBondStopPoints(t *testing.T) {
 
 	if s.StopID != "bond-stop" {
 		t.Fatal(s)
+	}
+}
+
+func verifyReservations(t *testing.T, states []State) {
+	t.Helper()
+
+	for _, state := range states {
+		if state.Pending && (state.Reserved <= 1010e9 || state.ReservedRisk <= 0) {
+			t.Fatal(state)
+		}
 	}
 }

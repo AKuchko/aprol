@@ -24,11 +24,14 @@ type Config struct {
 }
 
 type State struct {
-	Position  Position `json:"position"`
-	Order     Order    `json:"order"`
-	StopOrder Order    `json:"stopOrder"`
-	Child     Order    `json:"stopChild"`
-	writes    *batch
+	cancelEntry  bool
+	Position     Position `json:"position"`
+	Order        Order    `json:"order"`
+	StopOrder    Order    `json:"stopOrder"`
+	Child        Order    `json:"stopChild"`
+	writes       *batch
+	ReservedRisk int64 `json:"reservedRiskNano,string"`
+	CycleBase    int64 `json:"cycleBaseNano,string"`
 
 	Target   Target         `json:"target"`
 	Plan     portfolio.Plan `json:"plan"`
@@ -68,7 +71,7 @@ func New(ctx context.Context, db *pgxpool.Pool, endpoint string, b Broker) (*Eng
 		return nil, err
 	}
 
-	if _, err = db.Exec(ctx, "SELECT 1 FROM aprol.engine_fills LIMIT 0"); err != nil {
+	if _, err = db.Exec(ctx, "SELECT 1 FROM aprol.engine_risk LIMIT 0"); err != nil {
 		return nil, err
 	}
 
@@ -109,9 +112,24 @@ func (e *Engine) list(ctx context.Context) ([]State, error) {
 }
 
 func (i instance) change(ctx context.Context, create bool, fn func(*State) error) (State, error) {
+	return i.update(ctx, create, time.Time{}, func(s *State, _ *capital) error { return fn(s) })
+}
+
+type action func(*State, *capital) error
+
+func (i instance) trading(ctx context.Context, now time.Time, fn action) (State, error) {
+	return i.update(ctx, false, now, fn)
+}
+
+func (i instance) update(ctx context.Context, create bool, now time.Time, fn action) (State, error) {
 	var s State
 
 	err := pgx.BeginFunc(ctx, i.db, func(tx pgx.Tx) error {
+		a, err := i.lockCapital(ctx, tx, now)
+		if err != nil {
+			return err
+		}
+
 		if create {
 			_, err := tx.Exec(ctx, `INSERT INTO aprol.engine_instances(endpoint,account_id,uid,state)
  VALUES ($1,$2,$3,jsonb_build_object('accountId',$2::text,'uid',$3::text)) ON CONFLICT DO NOTHING`,
@@ -121,7 +139,7 @@ func (i instance) change(ctx context.Context, create bool, fn func(*State) error
 			}
 		}
 
-		err := tx.QueryRow(ctx, "SELECT state FROM aprol.engine_instances WHERE "+instanceWhere+" FOR UPDATE",
+		err = tx.QueryRow(ctx, "SELECT state FROM aprol.engine_instances WHERE "+instanceWhere+" FOR UPDATE",
 			i.endpoint, i.Account, i.UID).Scan(&s)
 		if err != nil {
 			return err
@@ -136,31 +154,22 @@ func (i instance) change(ctx context.Context, create bool, fn func(*State) error
 			s.syncStop()
 		}
 
-		if err := fn(&s); err != nil {
+		if err := fn(&s, a); err != nil {
 			return err
 		}
 
 		s.Long = s.Position.Lots > 0
 		if !s.Pending {
 			s.Reserved = 0
+			s.ReservedRisk = 0
 		}
 
 		if reflect.DeepEqual(prev, s) {
 			return nil
 		}
 
-		if !prev.Pending && s.Pending && s.Side == "buy" {
-			ok, err := i.reserve(ctx, tx, s.Reserved)
-			if err != nil {
-				return err
-			}
-
-			if !ok {
-				prev.Candle, prev.Target, prev.Plan = s.Candle, s.Target, s.Plan
-				s = prev
-				s.Plan.Limit(0, "capital_unavailable")
-				s.Reason = "capital_unavailable"
-			}
+		if err := a.record(ctx, prev, &s); err != nil {
+			return err
 		}
 
 		if err := i.persist(ctx, tx, prev, &s); err != nil {
@@ -176,44 +185,6 @@ func (i instance) change(ctx context.Context, create bool, fn func(*State) error
 	})
 
 	return s, err
-}
-
-// Serialize only the final cash check for competing entries on the same account.
-// Pending orders with unknown cost (including migrated orders) block new entries.
-func (i instance) reserve(ctx context.Context, tx pgx.Tx, amount int64) (bool, error) {
-	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))", i.endpoint, i.Account)
-	if err != nil {
-		return false, err
-	}
-
-	var (
-		reserved int64
-		blocked  bool
-	)
-
-	err = tx.QueryRow(ctx, `SELECT
- coalesce(sum((state->>'reservedNano')::numeric) FILTER (WHERE buying),0),
- coalesce(bool_or((buying AND coalesce((state->>'reservedNano')::numeric,0)<=0)
- OR (state @> '{"long":true}' AND (state->>'stopStatus' IS DISTINCT FROM 'active'
- OR state->'position'->>'verification' IS DISTINCT FROM 'matched'))
- OR state->'position'->>'verification' IN ('mismatch','legacy','lot_changed')),false)
- FROM (SELECT state,state @> '{"pending":true,"side":"buy"}' AS buying
- FROM aprol.engine_instances WHERE endpoint=$1 AND account_id=$2) AS positions`,
-		i.endpoint, i.Account).Scan(&reserved, &blocked)
-	if err != nil {
-		return false, err
-	}
-
-	if blocked {
-		return false, nil
-	}
-
-	free, err := i.broker.cash(ctx, i.Account)
-	if err != nil {
-		return false, nil
-	}
-
-	return amount > 0 && amount <= free-reserved, nil
 }
 
 var errConflict = errors.New("engine busy")

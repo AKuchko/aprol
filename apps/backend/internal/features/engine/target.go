@@ -60,17 +60,11 @@ func (s *State) goal(signal string) int64 {
 	return s.Sizing.Target(signal, s.heldLots())
 }
 
-// Until multi-lot fills and protection are supported, never grow beyond one lot.
 func (s *State) plan(target int64, quote orderQuote, lot, cash int64) portfolio.Plan {
 	held := s.heldLots()
 
-	d := s.Sizing.Allocate(target, portfolio.Capacity{
+	return s.Sizing.Allocate(target, portfolio.Capacity{
 		Held: held, AvailableLots: held, LotSize: lot, UnitCost: quote.cost, MaxLotRub: s.MaxLotRub,
 		Cash: cash,
 	})
-	if d.Side == "buy" {
-		d.Limit(1-held, "single_lot_execution")
-	}
-
-	return d
 }

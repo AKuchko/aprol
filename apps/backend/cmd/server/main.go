@@ -95,7 +95,7 @@ func run() error {
 
 	bot, err := engine.New(context.Background(), pool, endpoint, engine.Broker{
 		Bond: c.bond, Prices: c.prices,
-		Orders: c.orders, Instrument: c.getinstrument, Positions: c.positions,
+		Orders: c.orders, Instrument: c.getinstrument, Positions: c.positions, Portfolio: c.portfolio,
 		Status: c.tradingstatus, Candles: c.candles, Stops: c.stops,
 	})
 	if err != nil {

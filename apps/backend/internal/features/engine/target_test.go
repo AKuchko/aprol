@@ -60,18 +60,18 @@ func TestExecutionGuard(t *testing.T) {
 		Sizing: portfolio.Policy{Initial: 3, Add: 2, Maximum: 5},
 	}}
 
-	req := b.decide(t.Context(), &s, now)
-	if req.GetQuantity() != 1 || s.Plan.Requested != 3 || s.Plan.Allowed != 1 ||
-		s.Plan.Binding != "single_lot_execution" {
+	if b.decide(t.Context(), &s, now, nil) != nil || s.Reason != "invalid_account" {
 		t.Fatal(s)
 	}
+
+	s.Pending = true
 
 	if s.setTarget(1, 0) == nil {
 		t.Fatal("pending conflict")
 	}
 
 	s.Pending = false
-	if b.decide(t.Context(), &s, now) != nil {
+	if b.decide(t.Context(), &s, now, nil) != nil {
 		t.Fatal("duplicate candle")
 	}
 
@@ -83,7 +83,7 @@ func TestExecutionGuard(t *testing.T) {
 		Money:      []*pb.MoneyValue{{Units: 5000, Currency: "rub"}},
 		Securities: []*pb.PositionsSecurities{{InstrumentUid: uid, Balance: 10}},
 	})
-	if b.decide(t.Context(), &s, now) != nil || s.Plan.Requested != 2 || s.Plan.Allowed != 0 {
+	if b.decide(t.Context(), &s, now, nil) != nil || s.Plan.Requested != 2 || s.Plan.Allowed != 0 {
 		t.Fatal(s)
 	}
 }
@@ -158,7 +158,7 @@ func TestManualExitOverridesBuy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := b.decide(t.Context(), &s, now)
+	req := b.decide(t.Context(), &s, now, nil)
 	if req.GetDirection() != pb.OrderDirection_ORDER_DIRECTION_SELL || req.GetQuantity() != 1 || s.Target.Queued {
 		t.Fatal(s, req)
 	}

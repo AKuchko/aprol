@@ -46,6 +46,7 @@ type Order struct {
 	Fees           int64     `json:"feesNano,string"`
 	Created        time.Time `json:"created"`
 	Updated        time.Time `json:"updated"`
+	InitialRisk    int64     `json:"initialRiskNano,string"`
 	InitialReserve int64     `json:"initialReserveNano,string"`
 }
 

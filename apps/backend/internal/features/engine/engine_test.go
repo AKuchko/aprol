@@ -63,6 +63,10 @@ func reply[Q, R any](v *R) httpapi.RPC[Q, R] {
 func market(now time.Time) Broker {
 	var b Broker
 
+	b.Portfolio = reply[pb.PortfolioRequest](
+		&pb.PortfolioResponse{TotalAmountPortfolio: &pb.MoneyValue{Currency: "rub", Units: 10000}},
+	)
+
 	b.Stops = fakeStops()
 	b.Status = reply[pb.GetTradingStatusRequest](&pb.GetTradingStatusResponse{
 		TradingStatus:            pb.SecurityTradingStatus_SECURITY_TRADING_STATUS_NORMAL_TRADING,
@@ -86,31 +90,31 @@ func TestLimits(t *testing.T) {
 	b := market(now)
 
 	s := State{Config: Config{Account: "a", UID: uid, MaxLotRub: 1009}}
-	if b.decide(t.Context(), &s, now) != nil || s.Reason != "lot_limit" {
+	if b.decide(t.Context(), &s, now, nil) != nil || s.Reason != "lot_limit" {
 		t.Fatal(s)
 	}
 
 	s.MaxLotRub = 1010
-	if b.decide(t.Context(), &s, now) != nil {
+	if b.decide(t.Context(), &s, now, nil) != nil {
 		t.Fatal("duplicate candle")
 	}
 
 	s.Candle = time.Time{}
 
 	b.Positions = reply[pb.PositionsRequest](&pb.PositionsResponse{})
-	if b.decide(t.Context(), &s, now) != nil || s.Reason != "insufficient_cash" {
+	if b.decide(t.Context(), &s, now, nil) != nil || s.Reason != "insufficient_cash" {
 		t.Fatal(s)
 	}
 
 	s.Long = true
 
 	s.Position = Position{Lots: 1, Units: 10, LotSize: 10}
-	if b.decide(t.Context(), &s, now) != nil || s.Reason != "position_mismatch" {
+	if b.decide(t.Context(), &s, now, nil) != nil || s.Reason != "position_mismatch" {
 		t.Fatal(s)
 	}
 
 	b.Status = reply[pb.GetTradingStatusRequest](&pb.GetTradingStatusResponse{})
-	if b.decide(t.Context(), &s, now) != nil || s.Reason != "market_closed" {
+	if b.decide(t.Context(), &s, now, nil) != nil || s.Reason != "market_closed" {
 		t.Fatal(s)
 	}
 }
@@ -214,6 +218,8 @@ func TestEnginePostgres(t *testing.T) {
 		t.Fatal(s)
 	}
 
+	haltAccount(t, db, endpoint)
+
 	next := now.Add(interval)
 	e.broker.Positions = reply[pb.PositionsRequest](&pb.PositionsResponse{
 		Securities: []*pb.PositionsSecurities{{InstrumentUid: uid, Balance: 10}},
@@ -281,5 +287,14 @@ func TestCancelAndConfirm(t *testing.T) {
 		if s.Pending || !s.Long {
 			t.Fatal(s)
 		}
+	}
+}
+
+func haltAccount(t *testing.T, db *pgxpool.Pool, endpoint string) {
+	t.Helper()
+
+	_, err := db.Exec(t.Context(), "UPDATE aprol.engine_risk SET halted=true WHERE endpoint=$1", endpoint)
+	if err != nil {
+		t.Fatal(err)
 	}
 }

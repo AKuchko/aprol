@@ -37,6 +37,7 @@ func (s *State) beginOrder(lots int64) {
 
 	s.Order = newOrder(s.RequestID, s.Side, purpose, lots)
 	s.Order.InitialReserve = s.Reserved
+	s.Order.InitialRisk = s.ReservedRisk
 }
 
 func terminal(status pb.OrderExecutionReportStatus) bool {

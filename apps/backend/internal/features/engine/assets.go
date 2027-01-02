@@ -43,15 +43,6 @@ func available(pos *pb.PositionsResponse) int64 {
 	return 0
 }
 
-func (b Broker) cash(ctx context.Context, account string) (int64, error) {
-	pos, err := b.Positions(ctx, &pb.PositionsRequest{AccountId: account})
-	if err != nil || pos == nil || pos.LimitsLoadingInProgress {
-		return 0, errPrice
-	}
-
-	return available(pos), nil
-}
-
 type orderQuote struct {
 	price *pb.Quotation
 	cost  int64

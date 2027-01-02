@@ -25,13 +25,14 @@ func report(lots, price, fees int64, status pb.OrderExecutionReportStatus) *pb.O
 func TestCumulativeAccounting(t *testing.T) {
 	now := time.Now().UTC()
 	s := State{
-		Position:  Position{LotSize: 10},
-		Running:   true,
-		Pending:   true,
-		Side:      "buy",
-		RequestID: "one",
-		Reserved:  5000e9,
-		Candle:    now,
+		Position:     Position{LotSize: 10},
+		Running:      true,
+		Pending:      true,
+		Side:         "buy",
+		RequestID:    "one",
+		Reserved:     5000e9,
+		ReservedRisk: 101,
+		Candle:       now,
 	}
 	s.beginOrder(5)
 
@@ -45,7 +46,8 @@ func TestCumulativeAccounting(t *testing.T) {
 	}
 	apply(report(2, 100, 2, partial))
 
-	if !s.Long || s.Position.Units != 20 || s.Reserved != 3000e9 {
+	if !s.Long || s.Position.Units != 20 ||
+		[2]int64{s.Reserved, s.ReservedRisk} != [2]int64{3000e9, 61} {
 		t.Fatal(s)
 	}
 
@@ -54,13 +56,15 @@ func TestCumulativeAccounting(t *testing.T) {
 	apply(report(2, 100, 2, canceled))
 
 	if !s.Pending || s.Position.Lots != 4 || s.Position.Average != 105e9 || s.Order.Remaining != 1 ||
-		s.Reserved != 1000e9 {
+		[2]int64{s.Reserved, s.ReservedRisk} != [2]int64{1000e9, 21} {
 		t.Fatal(s)
 	}
 
 	apply(report(4, 105, 5, canceled))
 
-	if s.Pending || s.Reserved != 0 || s.Position.Fees != 5e9 || s.Position.Basis != 4200e9 {
+	if s.Pending ||
+		[2]int64{s.Reserved, s.ReservedRisk} != [2]int64{0, 0} ||
+		s.Position.Fees != 5e9 || s.Position.Basis != 4200e9 {
 		t.Fatal(s)
 	}
 

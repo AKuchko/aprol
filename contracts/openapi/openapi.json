@@ -3684,9 +3684,19 @@
               "bond"
             ]
           },
+          "reservedRiskNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "Риск неисполненной части покупки в миллиардных долях рубля."
+          },
+          "cycleBaseNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "Накопленный реализованный результат до открытия позиции в миллиардных долях рубля."
+          },
           "reservedNano": {
             "type": "string",
-            "description": "Резерв покупки в миллиардных долях рубля без комиссии."
+            "description": "Резерв покупки с НКД и оценкой расходов на вход в миллиардных долях рубля."
           },
           "emaFast": {
             "type": "integer"
@@ -3740,6 +3750,8 @@
           "priceStepNano",
           "stopStatus",
           "asset",
+          "reservedRiskNano",
+          "cycleBaseNano",
           "reservedNano",
           "emaFast",
           "emaSlow",
@@ -4082,6 +4094,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "initialRiskNano": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "Первоначальный резерв риска в миллиардных долях рубля."
+          },
           "initialReserveNano": {
             "type": "string",
             "pattern": "^-?[0-9]+$"
@@ -4103,6 +4120,7 @@
           "feesNano",
           "created",
           "updated",
+          "initialRiskNano",
           "initialReserveNano"
         ],
         "description": "Последний снимок заявки. Пустой key означает отсутствие заявки. remaining — неисполненная часть, в том числе отменённая."

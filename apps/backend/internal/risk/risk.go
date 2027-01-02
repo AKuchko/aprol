@@ -35,7 +35,9 @@ type Entry struct {
 	Stop        int64
 	LotSize     int64
 	CostsPerLot int64
-	MaxLots     int64
+	// CashPerLot is incremental funding for an aggregate position including paid lots. Zero uses full cost.
+	CashPerLot int64
+	MaxLots    int64
 }
 
 type Reason string
@@ -149,7 +151,17 @@ func (l Limits) Evaluate(a Account, e Entry) Decision {
 	}
 	capLots((portion(a.Current, l.PortfolioBPS)-a.OpenRisk)/loss, PortfolioRisk)
 	capLots((portion(a.Current, l.InstrumentBPS)-a.InstrumentValue)/value, Concentration)
-	capLots(min(a.Cash, a.Current)/(value+e.CostsPerLot), Cash)
+
+	cash := e.CashPerLot
+	if cash < 0 || cash > value+e.CostsPerLot {
+		return Decision{Binding: InvalidEntry}
+	}
+
+	if cash == 0 {
+		cash = value + e.CostsPerLot
+	}
+
+	capLots(min(a.Cash, a.Current)/cash, Cash)
 
 	if e.MaxLots > 0 {
 		capLots(e.MaxLots, LotLimit)
