@@ -32,6 +32,7 @@ func (e *Engine) Register(mux *http.ServeMux) {
 	})
 
 	const path = "/api/v1/engine/{accountId}/{uid}"
+	mux.HandleFunc("PUT "+path+"/target", e.target)
 	mux.HandleFunc("GET "+path, e.scoped(func(ctx context.Context, i instance) (any, error) { return i.read(ctx) }))
 	mux.HandleFunc(
 		"POST "+path+"/stop",
@@ -47,11 +48,11 @@ func (e *Engine) Register(mux *http.ServeMux) {
 
 		_, invalid := httpapi.ValidateAccountID(c.Account)
 		if err != nil || invalid != nil || !uidPattern.MatchString(c.UID) || c.MaxLotRub < 1 ||
-			c.MaxLotRub > 9_000_000_000 || !c.validStop() || !c.ValidPeriods() {
+			c.MaxLotRub > 9_000_000_000 || !c.validStop() || !c.ValidPeriods() || !c.Sizing.Valid() {
 			apierror.Error{
 				Status:  400,
 				Code:    "INVALID_REQUEST",
-				Message: "Проверьте счёт, UID, лимит, стоп и периоды EMA.",
+				Message: "Проверьте счёт, UID, лимиты, стоп, периоды EMA и sizing.",
 			}.Write(
 				w,
 			)

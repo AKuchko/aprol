@@ -8,10 +8,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"aprol/backend/internal/portfolio"
 	"aprol/backend/internal/strategy/ema"
 )
 
 type Config struct {
+	Sizing portfolio.Policy `json:"sizing"`
 	ema.Periods
 	StopBPS    int64  `json:"stopLossBps"`
 	Multiplier int64  `json:"stopLossAtrMultiplier"`
@@ -21,8 +23,10 @@ type Config struct {
 }
 
 type State struct {
-	Asset    string `json:"asset"`
-	Reserved int64  `json:"reservedNano,string"`
+	Target   Target         `json:"target"`
+	Plan     portfolio.Plan `json:"plan"`
+	Asset    string         `json:"asset"`
+	Reserved int64          `json:"reservedNano,string"`
 
 	StopID     string `json:"stopOrderId"`
 	StopKey    string `json:"stopRequestId"`
@@ -136,9 +140,9 @@ func (i instance) change(ctx context.Context, create bool, fn func(*State) error
 			}
 
 			if !ok {
-				candle := s.Candle
+				prev.Candle, prev.Target, prev.Plan = s.Candle, s.Target, s.Plan
 				s = prev
-				s.Candle = candle
+				s.Plan.Limit(0, "capital_unavailable")
 				s.Reason = "capital_unavailable"
 			}
 		}
@@ -194,9 +198,12 @@ var errConflict = errors.New("engine busy")
 
 func (e *Engine) start(ctx context.Context, c Config) (State, error) {
 	c.Periods = c.NormalizedPeriods()
+	c.Sizing = c.Sizing.Defaults()
 
 	return e.instance(key{c.Account, c.UID}).change(ctx, true, func(s *State) error {
 		s.Periods = s.NormalizedPeriods()
+
+		s.Sizing = s.Sizing.Defaults()
 		if s.Running || s.Pending || s.Long && s.Config != c {
 			return errConflict
 		}
@@ -212,6 +219,7 @@ func (e *Engine) start(ctx context.Context, c Config) (State, error) {
 func (i instance) stop(ctx context.Context) (State, error) {
 	return i.change(ctx, false, func(s *State) error {
 		s.Running = false
+		s.Target.Queued = false
 		s.Reason = "stopped"
 
 		return nil
@@ -220,7 +228,9 @@ func (i instance) stop(ctx context.Context) (State, error) {
 
 func (e *Engine) stopAll(ctx context.Context) ([]State, error) {
 	rows, err := e.db.Query(ctx, `WITH stopped AS (
- UPDATE aprol.engine_instances SET state=state||'{"running":false,"reason":"stopped"}'::jsonb
+ UPDATE aprol.engine_instances SET state=
+ jsonb_set(state,'{target}',coalesce(state->'target','{}'::jsonb)||'{"queued":false}') ||
+ '{"running":false,"reason":"stopped"}'::jsonb
  WHERE endpoint=$1 AND state @> '{"running":true}' RETURNING endpoint,state)
  INSERT INTO aprol.engine_events(endpoint,state) SELECT endpoint,state FROM stopped RETURNING state`, e.endpoint)
 	if err != nil {

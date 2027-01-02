@@ -1723,6 +1723,99 @@
           }
         ]
       }
+    },
+    "/api/v1/engine/{accountId}/{uid}/target": {
+      "put": {
+        "operationId": "engineSetTarget",
+        "summary": "Задать разовую цель позиции",
+        "tags": [
+          "Торговый движок"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или движка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Инструмент не настроен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный счёт, UID, ревизия или количество лотов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт ревизии, превышение лимита позиции, стратегия остановлена или заявка в работе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Для работающей стратегии. Цель заменяет сигнал при обработке следующей свежей закрытой свечи. Повтор текущей ревизии с тем же объёмом возвращает состояние без повторного исполнения. В production команда может привести к реальной сделке. Позиция пока ограничена одним лотом.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineTargetCommand"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3436,6 +3529,9 @@
             "minimum": 2,
             "maximum": 287,
             "description": "Медленный период EMA, больше быстрого. По умолчанию 21."
+          },
+          "sizing": {
+            "$ref": "#/components/schemas/EngineSizing"
           }
         },
         "required": [
@@ -3597,6 +3693,15 @@
           },
           "emaSlow": {
             "type": "integer"
+          },
+          "sizing": {
+            "$ref": "#/components/schemas/EngineSizing"
+          },
+          "target": {
+            "$ref": "#/components/schemas/EngineTarget"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/EnginePlan"
           }
         },
         "required": [
@@ -3625,7 +3730,10 @@
           "asset",
           "reservedNano",
           "emaFast",
-          "emaSlow"
+          "emaSlow",
+          "sizing",
+          "target",
+          "plan"
         ],
         "additionalProperties": false
       },
@@ -3645,6 +3753,159 @@
           "state"
         ],
         "additionalProperties": false
+      },
+      "EngineSizing": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "initialLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Цель первого входа. Ноль означает 1 лот.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "addLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Шаг докупки по сигналу. Ноль отключает докупку.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "maxPositionLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Предел позиции в лотах. Ноль означает размер первого входа.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "exitBps": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Доля продажи в базисных пунктах. Ноль означает полный выход.",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "roundExitUp": {
+            "type": "boolean",
+            "description": "Округлять количество продаваемых лотов вверх. По умолчанию вниз."
+          },
+          "maxOrderRub": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Лимит одной покупки в рублях. Ноль отключает лимит.",
+            "minimum": 0,
+            "maximum": 9000000000
+          },
+          "maxPositionRub": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Лимит позиции при покупке в рублях. Ноль отключает лимит.",
+            "minimum": 0,
+            "maximum": 9000000000
+          }
+        },
+        "description": "Только планирование многолотовых целей. Исполнение ограничено одним лотом на позицию."
+      },
+      "EngineTargetCommand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Следующая ревизия цели для счёта и UID.",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "targetLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Итоговый объём. Ноль означает полный выход.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          }
+        },
+        "required": [
+          "revision",
+          "targetLots"
+        ]
+      },
+      "EngineTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Последняя принятая ревизия.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "targetLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Последняя ручная цель.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "queued": {
+            "type": "boolean",
+            "description": "Команда ждёт обработки."
+          }
+        },
+        "required": [
+          "revision",
+          "targetLots",
+          "queued"
+        ]
+      },
+      "EnginePlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "targetLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Цель решения.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "requestedLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Желаемое изменение.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "allowedLots": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Допустимое изменение с учётом ограничений исполнения.",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "",
+              "hold",
+              "buy",
+              "sell"
+            ]
+          },
+          "binding": {
+            "type": "string",
+            "description": "Причина ограничения или отказа."
+          }
+        },
+        "required": [
+          "targetLots",
+          "requestedLots",
+          "allowedLots",
+          "side",
+          "binding"
+        ]
       }
     },
     "securitySchemes": {

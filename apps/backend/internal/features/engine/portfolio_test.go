@@ -31,13 +31,17 @@ func TestBondPrices(t *testing.T) {
 	}
 
 	pos := &pb.PositionsResponse{Money: []*pb.MoneyValue{{Units: 2000, Currency: "rub"}}}
-	if prepare(&s, "buy", quote, 1, pos) != nil || s.Reason != "lot_limit" {
+
+	s.Plan = s.plan(1, quote, 1, available(pos))
+	if s.Plan.Allowed != 0 || s.Plan.Binding != "lot_limit" {
 		t.Fatal(s)
 	}
 
 	s.MaxLotRub = 1010
 
-	req := prepare(&s, "buy", quote, 1, pos)
+	s.Plan = s.plan(1, quote, 1, available(pos))
+
+	req := prepare(&s, quote, 1)
 	if req.GetPriceType() != pb.PriceType_PRICE_TYPE_CURRENCY || s.Reserved != quote.cost {
 		t.Fatal(req, s)
 	}

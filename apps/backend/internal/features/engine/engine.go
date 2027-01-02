@@ -14,6 +14,7 @@ import (
 
 	"aprol/backend/internal/features/orders"
 	"aprol/backend/internal/httpapi"
+	"aprol/backend/internal/portfolio"
 )
 
 type Broker struct {
@@ -251,16 +252,10 @@ func (b Broker) strategy(
 
 	s.Candle = candle.Time.AsTime()
 
-	if side == "buy" && !s.Long && !s.distance(data.GetCandles(), nanos(candle.Close)) {
-		s.Reason = "stop_unavailable"
-		return nil
-	}
+	target := s.goal(side)
 
-	if side == "buy" && !s.Long && !b.canProtect(ctx, s) {
-		return nil
-	}
-
-	if side == "hold" || s.Long == (side == "buy") {
+	s.Plan = portfolio.Plan{Target: target, Side: "hold", Binding: "hold"}
+	if target == s.heldLots() {
 		s.Reason = "hold"
 		return nil
 	}
@@ -268,10 +263,32 @@ func (b Broker) strategy(
 	quote, err := b.quote(ctx, s, candle.Close)
 	if err != nil {
 		s.Reason = "price_unavailable"
+		s.Plan.Binding = s.Reason
+
 		return nil
 	}
 
-	return prepare(s, side, quote, lot, pos)
+	s.Plan = s.plan(target, quote, lot, available(pos))
+	if s.Plan.Allowed == 0 {
+		s.Reason = s.Plan.Binding
+		return nil
+	}
+
+	if s.Plan.Side == "buy" && !b.entryProtected(ctx, s, data.GetCandles(), candle.Close) {
+		s.Plan.Limit(0, s.Reason)
+		return nil
+	}
+
+	return prepare(s, quote, lot)
+}
+
+func (b Broker) entryProtected(ctx context.Context, s *State, data []*pb.HistoricCandle, price *pb.Quotation) bool {
+	if !s.distance(data, nanos(price)) {
+		s.Reason = "stop_unavailable"
+		return false
+	}
+
+	return b.canProtect(ctx, s)
 }
 
 func matches(pos *pb.PositionsResponse, s *State, lot int64) bool {
@@ -290,24 +307,19 @@ func matches(pos *pb.PositionsResponse, s *State, lot int64) bool {
 	return s.Long && balance == lot || !s.Long && balance == 0
 }
 
-func prepare(s *State, side string, quote orderQuote, lot int64, pos *pb.PositionsResponse) *pb.PostOrderRequest {
+func prepare(s *State, quote orderQuote, lot int64) *pb.PostOrderRequest {
 	price := quote.price
+
+	side := s.Plan.Side
+	if s.Pending || s.Plan.Allowed != 1 || side != "buy" && side != "sell" || s.Long != (side == "sell") {
+		s.Reason = "execution_blocked"
+		return nil
+	}
 
 	direction := pb.OrderDirection_ORDER_DIRECTION_SELL
 	if side == "buy" {
 		direction = pb.OrderDirection_ORDER_DIRECTION_BUY
-
-		if quote.cost > s.MaxLotRub*1e9/lot {
-			s.Reason = "lot_limit"
-			return nil
-		}
-
-		if available(pos)/lot < quote.cost {
-			s.Reason = "insufficient_cash"
-			return nil
-		}
-
-		s.Reserved = quote.cost * lot
+		s.Reserved = quote.cost * lot * s.Plan.Allowed
 	}
 
 	id := make([]byte, 16)
@@ -326,7 +338,7 @@ func prepare(s *State, side string, quote orderQuote, lot int64, pos *pb.Positio
 	s.Reason = "prepared"
 
 	req := &pb.PostOrderRequest{
-		InstrumentId: s.UID, AccountId: s.Account, OrderId: s.RequestID, Quantity: 1,
+		InstrumentId: s.UID, AccountId: s.Account, OrderId: s.RequestID, Quantity: s.Plan.Allowed,
 		Price: price, Direction: direction, OrderType: pb.OrderType_ORDER_TYPE_LIMIT,
 	}
 	if s.Asset == "bond" {
